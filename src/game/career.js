@@ -27,7 +27,7 @@ export const orderValue = (order) => round2(sum(order.pizzas, (p) => p.prezzo));
 const emptyLedger = (day) => ({
   day,
   orders: [],
-  pay: { base: 0, commission: 0, tips: 0, bonus: 0 },
+  pay: { base: 0, commission: 0, tips: 0, bonus: 0, special: 0 },
   delivered: 0,
   missed: 0,
 });
@@ -42,7 +42,8 @@ export const OrderKind = Object.freeze({
   FOOTBALLER: 'footballer',
   LEGEND: 'legend',
   VIP: 'vip',
-  STORY: 'story', // le 2 Margherite per il Pontile Nord (la storia di Filomena)
+  STORY: 'story', // le 2 Margherite per il Pontile Nord (la storia di Lucia)
+  MYTH: 'myth', // la Sirena Partenope (giorno 15) e Virgilio (giorno 20): una pizza, un prezzo tutto loro
 });
 
 /** Gennaro's own pizzeria, once he opens it. */
@@ -54,7 +55,8 @@ const isJobOrder = (o) => o.kind === OrderKind.REGULAR || o.kind === OrderKind.F
 export class Career {
   /**
    * `stadium`: the address of the pitch, where the secret mission ends ({ x, y, label… }).
-   * `vips`: the special customers, [{ name, address }], each waiting next to a monument.
+   * `vips`: the special customers, [{ name, address, afterShop, ring }], each waiting next to a monument.
+   * `myths`: where the legendary customers wait, { sirena: address, virgilio: address }.
    */
   constructor({
     pizzerias,
@@ -64,11 +66,12 @@ export class Career {
     findAddress,
     stadium = null,
     vips = [],
+    myths = {},
     blessed = false,
     rng = Math.random,
     onEvent = () => {},
   }) {
-    Object.assign(this, { pizzerias, menu, surnames, rules, findAddress, stadium, vips, rng, onEvent });
+    Object.assign(this, { pizzerias, menu, surnames, rules, findAddress, stadium, vips, myths, rng, onEvent });
     // Benedetto dal Dio del Calcio: ogni calciatore dà una mancia. Vale per sempre, anche nelle partite nuove.
     this.blessed = blessed;
     this.time = 0; // secondi di gioco dall'inizio
@@ -95,6 +98,11 @@ export class Career {
     this.debts = []; // rate da pagare a fine giornata: [{ label, amount, daysLeft }]
     this.ownShop = null; // la pizzeria di Gennaro, quando la apre
     this.shopBought = false; // pagata, ma non ancora aperta (Gennaro sceglie dove)
+    this.shopOpenedDay = 0; // il giorno in cui ha aperto la pizzeria
+    this.ringBought = false; // l'anello della principessa, da Maestro Saverio
+    this.married = false; // sposato con Lucia, sopra Castel dell'Ovo
+    this.mythsDone = new Set(); // la Sirena e Virgilio chiamano una volta sola
+    this.dayDeliveries = 0; // famiglie servite oggi (Virgilio chiama dopo la 6ª del giorno 20)
     this.timeLimit = null; // se non è null, il tempo non va oltre: la storia ha fermato il giorno
     this.ledger = emptyLedger(1); // conti della giornata in corso
     this.rollOpenings();
@@ -123,7 +131,7 @@ export class Career {
     const pay = ledger.pay;
     this.emit('dayEnded', {
       ledger,
-      earned: round2(pay.base + pay.commission + pay.tips + pay.bonus),
+      earned: round2(pay.base + pay.commission + pay.tips + pay.bonus + (pay.special ?? 0)),
       living,
       charges,
       wallet: this.wallet,
@@ -131,6 +139,7 @@ export class Career {
     });
     this.ledger = emptyLedger(ledger.day + 1);
     this.dayOrders = 0;
+    this.dayDeliveries = 0;
     this.orders = this.activeOrders;
     this.boosts = this.boosts.filter((b) => b.until > this.time);
 
@@ -247,21 +256,17 @@ export class Career {
   createOrder() {
     const { rules, rng, job } = this;
     if (this.stageLeft > 0 && !this.ownShop) return this.createStageOrder(); // nella pizzeria sua niente prova
+    // Dal giorno 24, con la pizzeria aperta da 5 giorni, chiamano solo i clienti speciali.
+    if (this.vipOnly) {
+      const vip = this.nextVip();
+      if (vip) return this.postOrder(this.addVipOrder(vip));
+    }
     const forced = this.scheduledKind();
     const vip = forced ? (forced === OrderKind.VIP ? this.nextVip() : null) : this.rollVip();
     const footballer = forced ? forced === OrderKind.FOOTBALLER : !vip && rng() < rules.footballer.chance;
     let order;
     if (vip) {
-      order = this.addOrder({
-        kind: OrderKind.VIP,
-        pizzeria: job.pizzeria,
-        counts: [rules.vip.pizzas],
-        time: rules.orderTime, // per ritirarle; dal ritiro ci sono solo `vip.time` secondi
-        families: [vip.name],
-        addresses: [vip.address],
-      });
-      order.vip = vip.name;
-      this.vipDay = this.day;
+      order = this.addVipOrder(vip);
     } else if (footballer) {
       order = this.addOrder({
         kind: OrderKind.FOOTBALLER,
@@ -285,6 +290,22 @@ export class Career {
       });
     }
     return this.postOrder(order);
+  }
+
+  /** A special customer's 7 pizzas, from Gennaro's pizzeria. */
+  addVipOrder(vip) {
+    const { rules } = this;
+    const order = this.addOrder({
+      kind: OrderKind.VIP,
+      pizzeria: this.job.pizzeria,
+      counts: [rules.vip.pizzas],
+      time: rules.orderTime, // per ritirarle; dal ritiro ci sono solo `vip.time` secondi
+      families: [vip.name],
+      addresses: [vip.address],
+    });
+    order.vip = vip.name;
+    this.vipDay = this.day;
+    return order;
   }
 
   postOrder(order) {
@@ -363,14 +384,97 @@ export class Career {
     return this.nextVip();
   }
 
-  /** Lucia first; then someone Gennaro hasn't met yet; once he knows them all, anyone. */
+  /**
+   * Lucia first, and only once: her delivery is part of her story (only until `firstUntilDay`, before she
+   * calls for the Margherite). Then someone Gennaro hasn't met yet; once he knows them all, anyone. The
+   * `afterShop` customers call only once Gennaro has opened his own pizzeria. Null: nobody can call.
+   */
   nextVip() {
     const { vips, rng } = this;
-    const met = (v) => (this.vipVisits.get(v.name) ?? 0) > 0;
-    const first = vips.find((v) => v.name === this.rules.vip.first);
-    if (first && !met(first)) return first;
-    const unmet = vips.filter((v) => !met(v));
-    return pick(unmet.length ? unmet : vips, rng);
+    const v = this.rules.vip;
+    const met = (c) => (this.vipVisits.get(c.name) ?? 0) > 0;
+    const first = vips.find((c) => c.name === v.first);
+    if (first && !met(first) && this.day <= (v.firstUntilDay ?? Infinity)) return first;
+    // Maestro Saverio, l'orefice: una volta sola, quando è il momento dell'anello.
+    const jeweller = vips.find((c) => c.ring);
+    if (jeweller && !met(jeweller) && this.ringTime) return jeweller;
+    const open = vips.filter((c) => c !== first && !c.ring && (!c.afterShop || this.ownShop));
+    if (!open.length) return null;
+    const unmet = open.filter((c) => !met(c));
+    return pick(unmet.length ? unmet : open, rng);
+  }
+
+  // ---------------------------------------------------------------- Lucia e il matrimonio
+  /** Full days since Gennaro opened his own pizzeria (0 without one). */
+  get shopDays() {
+    return this.ownShop ? this.day - this.shopOpenedDay : 0;
+  }
+
+  /** Is the shop old enough, on a day late enough? `step` is one of rules.wedding's { day, shopDays }. */
+  weddingStep(step) {
+    return !!step && !!this.ownShop && this.day >= step.day && this.shopDays >= step.shopDays;
+  }
+
+  /** From day 24, with the pizzeria open for 5 days: only special customers call. */
+  get vipOnly() {
+    return this.weddingStep(this.rules.wedding?.vipOnly) && this.job?.pizzeria === this.ownShop;
+  }
+
+  /** From day 28, with the pizzeria open for 7 days: Maestro Saverio calls, once, about the ring. */
+  get ringTime() {
+    return this.weddingStep(this.rules.wedding?.ring) && !this.ringBought;
+  }
+
+  /** Maestro Saverio's ring: the princess's, for 5000 €. */
+  buyRing() {
+    const cost = this.rules.wedding.ring.cost;
+    if (this.ringBought || this.wallet < cost || this.status === 'broke') return false;
+    this.wallet = round2(this.wallet - cost);
+    this.ringBought = true;
+    this.emit('ringBought', { cost });
+    return true;
+  }
+
+  // ---------------------------------------------------------------- la Sirena e Virgilio
+  /** Is this legendary customer due right now? (Once per game, on their day.) */
+  mythDue(id) {
+    const m = this.rules.myths?.[id];
+    return !!m && !!this.myths[id] && !this.mythsDone.has(id) && this.day === m.day;
+  }
+
+  /**
+   * One pizza for a legendary customer, at their own price. From Gennaro's pizzeria, or (out of work) from the
+   * nearest one that still lets him in. Not a job order: losing it gets nobody fired.
+   */
+  addMythOrder(id, courier) {
+    const m = this.rules.myths[id];
+    this.mythsDone.add(id);
+    const dist = (p) => Math.hypot(p.pos[0] - courier.x, p.pos[1] - courier.y) || 0;
+    const shops = this.pizzerias.filter((p) => !this.isBanned(p.id) && p.id !== OWN_SHOP_ID);
+    const pizzeria = this.job?.pizzeria ?? [...shops].sort((a, b) => dist(a) - dist(b))[0] ?? this.pizzerias[0];
+    const order = this.addOrder({
+      kind: OrderKind.MYTH,
+      pizzeria,
+      counts: [1],
+      time: m.time,
+      families: [m.name],
+      addresses: [this.myths[id]],
+    });
+    order.stops[0].pizzas = [this.menu.find((p) => p.nome === m.pizza) ?? this.menu[0]];
+    Object.assign(order, { myth: id, fixedPay: m.pay });
+    return order;
+  }
+
+  /**
+   * The Sirena is the first order of day 15 (out of work, she calls after a minute); Virgilio calls on day 20,
+   * after the 6th family served that day.
+   */
+  maybeStartMyths(courier) {
+    const elapsed = this.rules.dayLength - this.dayTimeLeft;
+    const start = (id) => this.emit('orderCreated', { order: this.addMythOrder(id, courier) });
+    if (this.mythDue('sirena') && (this.job ? this.dayOrders > 0 : elapsed >= this.rules.myths.sirena.callAfter))
+      start('sirena');
+    if (this.mythDue('virgilio') && this.dayDeliveries >= this.rules.myths.virgilio.afterDeliveries) start('virgilio');
   }
 
   // ---------------------------------------------------------------- side jobs
@@ -513,6 +617,7 @@ export class Career {
     this.employer = shop.id;
     this.openings = [];
     this.stageLeft = 0;
+    this.shopOpenedDay = this.day;
     this.job = { pizzeria: shop, nextOrderAt: this.time, earlyOrder: false };
     this.emit('shopOpened', { pizzeria: shop });
     return true;
@@ -558,16 +663,21 @@ export class Career {
       stop.tip = this.rules.legend.tip; // il Dio del Calcio lascia sempre la sua mancia
     } else if (order.kind === OrderKind.FOOTBALLER) {
       stop.tip = this.blessed ? this.rules.footballer.blessedTip : 0;
-    } else if (order.stage || order.kind === OrderKind.STORY) {
+    } else if (order.stage || order.kind === OrderKind.STORY || order.kind === OrderKind.MYTH) {
       stop.tip = 0; // in prova niente mance; le Margherite del pontile si pagano e basta
     } else if (this.tipTimeLeft(order) > 0) {
       stop.tip = round2(orderValue(stop) * randRange(...this.rules.tipRange, this.rng));
     }
     order.legStart = this.time; // la mancia si calcola su ogni singola consegna
+    this.dayDeliveries++;
     if (order.kind === OrderKind.VIP) {
       const visit = (this.vipVisits.get(order.vip) ?? 0) + 1;
       this.vipVisits.set(order.vip, visit);
       stop.visit = visit;
+      // Quando chiamano solo i clienti speciali, uno su quattro dice a Gennaro di sposarsi.
+      const customer = this.vips.find((c) => c.name === order.vip);
+      if (this.vipOnly && !this.married && !customer?.ring)
+        stop.marry = this.rng() < this.rules.wedding.vipOnly.marryChance;
     }
     this.emit('delivered', { order, stop });
     if (order.kind === OrderKind.LEGEND && !this.blessed) {
@@ -595,7 +705,13 @@ export class Career {
     // La consegna extra vale il doppio; il bonus del calciatore si aggiunge a tutto.
     const extra = order.kind === OrderKind.SIDE ? (rules.sideJob.payMultiplier ?? 1) : 1;
     pay.bonus = round2((pay.base + pay.commission + pay.tips) * (extra * this.payMultiplier - 1));
-    pay.total = round2(pay.base + pay.commission + pay.tips + pay.bonus);
+    // La Sirena e Virgilio pagano quello che vogliono loro: niente fisso, percentuale né bonus.
+    pay.special = 0;
+    if (order.fixedPay != null) {
+      Object.assign(pay, { base: 0, commission: 0, tips: 0, bonus: 0 });
+      pay.special = delivered.length ? order.fixedPay : 0;
+    }
+    pay.total = round2(pay.base + pay.commission + pay.tips + pay.bonus + pay.special);
 
     Object.assign(order, { state: missed ? 'failed' : 'done', pay, missed });
     ledger.orders.push(order);
@@ -603,6 +719,7 @@ export class Career {
     ledger.pay.commission = round2(ledger.pay.commission + pay.commission);
     ledger.pay.tips = round2(ledger.pay.tips + pay.tips);
     ledger.pay.bonus = round2(ledger.pay.bonus + pay.bonus);
+    ledger.pay.special = round2((ledger.pay.special ?? 0) + pay.special);
     ledger.delivered += order.pizzaCount - missed;
     ledger.missed += missed;
     this.wallet = round2(this.wallet + pay.total);
@@ -634,8 +751,13 @@ export class Career {
     if (this.status === 'broke') return;
 
     const job = this.job;
-    if (job && !this.soldOut && this.time >= job.nextOrderAt) this.createOrder();
+    if (job && !this.soldOut && this.time >= job.nextOrderAt) {
+      // Il giorno 15 il primo ordine è della Sirena Partenope.
+      if (this.mythDue('sirena') && this.dayOrders === 0) this.postOrder(this.addMythOrder('sirena', courier));
+      else this.createOrder();
+    }
     this.maybeStartLegend();
+    this.maybeStartMyths(courier);
 
     const near = ([x, y], range) => Math.hypot(courier.x - x, courier.y - y) < range;
     for (const order of this.activeOrders) {
@@ -702,6 +824,11 @@ export class Career {
       debts: this.debts,
       ownShop: this.ownShop && { name: this.ownShop.name, color: this.ownShop.color, pos: this.ownShop.pos },
       shopBought: this.shopBought,
+      shopOpenedDay: this.shopOpenedDay,
+      ringBought: this.ringBought,
+      married: this.married,
+      mythsDone: [...this.mythsDone],
+      dayDeliveries: this.dayDeliveries,
       timeLimit: this.timeLimit,
     };
   }
@@ -738,6 +865,12 @@ export class Career {
       stageLeft: data.stageLeft ?? 0, // i salvataggi di prima dello stage non lo rifanno
       debts: data.debts ?? [],
       shopBought: !!data.shopBought,
+      // Una pizzeria aperta prima che si contassero i giorni: conta da oggi.
+      shopOpenedDay: data.shopOpenedDay ?? (data.ownShop ? Math.floor(data.time / this.rules.dayLength) + 1 : 0),
+      ringBought: !!data.ringBought,
+      married: !!data.married,
+      mythsDone: new Set(data.mythsDone ?? []),
+      dayDeliveries: data.dayDeliveries ?? 0,
       timeLimit: data.timeLimit ?? null,
     });
     if (this.status === 'employed' && !this.job) this.status = 'unemployed';

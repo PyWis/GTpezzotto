@@ -3,13 +3,12 @@
 
 import { mount, player } from '../entities/player.js';
 import { vespas } from '../entities/vespas.js';
-import { DX, MAP_H, MAP_ID, MAP_W, OY, TILE } from '../data/city.js';
+import { MAP_H, MAP_W, TILE } from '../data/city.js';
 import { collides, Solid, snapToWalkable } from '../world/map.js';
 
-// Ogni mappa ha il suo salvataggio (le coordinate non sono le stesse).
-/** The shape of the map: a save made on a different layout of the same map can't trust its positions. */
-const LAYOUT = `${MAP_ID}:${OY}:${DX}:${MAP_W}x${MAP_H}`;
-const KEY = MAP_ID === 1 ? 'napule.save.v1' : `napule.save.mappa${MAP_ID}.v1`;
+/** The shape of the map: a save made on a different layout can't trust its positions. */
+const LAYOUT = `1:0:0:${MAP_W}x${MAP_H}`;
+const KEY = 'napule.save.v1';
 /** Kept apart from the saved game: a new game doesn't take it away. */
 const BLESSING_KEY = 'napule.dio-del-calcio.v1';
 const VERSION = 1;
@@ -75,7 +74,7 @@ export function loadGame(career, data, story) {
   try {
     career.restore(data.career, vespas);
     story?.restore(data.story ?? null);
-    // Salvato su una versione diversa della mappa (es. prima che il centro si allargasse): la carriera resta,
+    // Salvato su una versione diversa della mappa: la carriera resta,
     // ma Gennaro riparte da Piazza del Plebiscito e le Vespe dai loro posti.
     const sameLayout = (data.layout ?? '1:0:0:354x112') === LAYOUT;
     if (sameLayout)

@@ -258,35 +258,3 @@ canvas {
 #pause {
   left: 56px;
 }
-
-/* Scelta della mappa nella schermata iniziale. */
-#start #maps {
-  display: flex;
-  gap: 10px;
-  justify-content: center;
-  margin: 0 0 18px;
-}
-#start #maps a {
-  flex: 1 1 0;
-  max-width: 230px;
-  font-size: 11px;
-  padding: 10px 8px;
-  color: var(--paper);
-  text-decoration: none;
-  border: 2px solid #6b5f4a;
-  cursor: pointer;
-}
-#start #maps a small {
-  display: block;
-  margin-top: 6px;
-  font-size: 8px;
-  color: #cfc6b0;
-}
-#start #maps a.on {
-  border-color: var(--gold);
-  color: var(--gold);
-  box-shadow: 3px 3px 0 var(--tomato);
-}
-#start #maps a:focus-visible {
-  outline: 2px solid #7fc8f8;
-}
