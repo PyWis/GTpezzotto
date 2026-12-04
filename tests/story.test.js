@@ -35,18 +35,18 @@ function makeStory() {
 
 const ofType = (events, type) => events.filter((e) => e.type === type);
 
-test('Filomena passa 2 volte il giorno 3, 3 volte il giorno 4, una volta il 6 e il 7', () => {
+test('Lucia passa 2 volte il giorno 3, 3 volte il giorno 4, una volta il 6 e il 7', () => {
   const { career, events, tick } = makeStory();
   career.wallet = 1e6;
   tick(2 * DAY);
-  assert.equal(ofType(events, 'filomenaVisit').length, 0);
+  assert.equal(ofType(events, 'luciaVisit').length, 0);
   tick(DAY);
   assert.deepEqual(
-    ofType(events, 'filomenaVisit').map((e) => e.day),
+    ofType(events, 'luciaVisit').map((e) => e.day),
     [3, 3],
   );
   tick(DAY);
-  assert.equal(ofType(events, 'filomenaVisit').filter((e) => e.day === 4).length, 3);
+  assert.equal(ofType(events, 'luciaVisit').filter((e) => e.day === 4).length, 3);
 });
 
 test('giorno 5: telefonata dopo 15 minuti, licenziato al ritiro, tempo fermo fino al pontile, poi il giorno finisce', () => {

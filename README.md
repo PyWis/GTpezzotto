@@ -42,15 +42,20 @@ Sei **Gennaro**, disoccupato. Fatti assumere da una pizzeria, consegna le pizze 
   una pizza». Una pizza, **90 secondi**, nessun guadagno (la pizza è gratis), ma se arrivi in tempo per **i 2 giorni
   successivi** tutti i guadagni sono del **+20%**. Il bonus si accumula (due calciatori = +40%). Il calciatore aspetta
   per strada, in maglia azzurra, palleggiando.
-- **Clienti speciali (VIP)**: in città c'è chi vuole le pizze **solo da Gennaro**. Sono dodici napoletani
-  (Gaetano, Ciro, Aniello, Pasquale, Vincenzo, Salvatore, Carmela, Assunta, Immacolata, Lucia, Concetta, Nunzia), ognuno
-  vicino a un monumento: Lucia alla Fontana dell'Esedra della Mostra d'Oltremare, Gaetano al Maschio Angioino, Ciro a
+- **Clienti speciali (VIP)**: in città c'è chi vuole le pizze **solo da Gennaro**. Sono undici napoletani
+  (Gaetano, Ciro, Aniello, Pasquale, Vincenzo, Salvatore, Carmela, Assunta, Immacolata, Concetta, Nunzia), ognuno
+  vicino a un monumento: Gaetano al Maschio Angioino, Ciro a
   Castel dell'Ovo, Aniello al Duomo, Pasquale alla Stazione Centrale, Vincenzo alla Galleria Umberto I, Salvatore a
   Castel Sant'Elmo, Carmela al Museo Archeologico, Assunta a San Francesco di Paola, Immacolata al Teatro San Carlo,
   Concetta alla Città della Scienza e Nunzia alla fontana del Centro Direzionale. Chiedono sempre **7 pizze**.
   - Il primo giorno non chiama nessuno. Dal **giorno 2**, dopo il **terzo ordine** della giornata ogni nuovo ordine ha il
     **20%** di essere un cliente speciale; negli **ultimi 5 minuti** della giornata il **60%**. **Uno solo al giorno.**
-  - La prima è sempre **Lucia**, che spiega a Gennaro che in città ci sono clienti che vogliono solo lui.
+  - La prima è sempre **Lucia**, la ragazza della Vespa, alla Fontana dell'Esedra della Mostra d'Oltremare: spiega a
+    Gennaro che in città ci sono clienti che vogliono solo lui. È la prima tappa della sua storia (vedi sotto): chiama
+    **una volta sola** e solo fino al giorno 4; poi non chiama più.
+  - **Dopo l'apertura della pizzeria di Gennaro** arrivano tre clienti nuovi: **Rosaria**, critica gastronomica, alla
+    Villa Floridiana; **Totonno**, vecchio pizzaiolo, a Piazza del Gesù Nuovo; il comandante **Raffaele**,
+    dell'aliscafo per Capri, al Molo Beverello. Finché non li ha conosciuti, sono loro i primi a chiamare.
   - Dal ritiro ci sono **80 secondi** per consegnare; **30 secondi** dopo il ritiro arriva già l'ordine successivo.
   - A ogni consegna Gennaro e il cliente **chiacchierano a fumetti**, senza fermare il gioco: un dialogo per il
     primo incontro, uno per le volte dopo. Il cliente resta accanto al monumento finché non hanno finito, e Gennaro
@@ -68,22 +73,25 @@ Sei **Gennaro**, disoccupato. Fatti assumere da una pizzeria, consegna le pizze 
   strada se ne parla. Chi la porta a termine si toglie la maglia rossa e indossa quella **azzurra**: da quel momento ogni
   calciatore gli lascia **10 €** in più, **per sempre** (il vantaggio resta anche iniziando una nuova partita).
 
-### La storia di Filomena
+### La storia di Lucia
 
+- **Dal giorno 2**: la prima cliente speciale è **Lucia**, 7 pizze alla Fontana dell'Esedra. Si presenta, gli dice che
+  in città ci sono clienti che vogliono solo lui e se ne va con un «ce vedimmo ampresso».
 - **Giorni 3 e 4**: una ragazza in Vespa, ogni tanto, si avvicina a Gennaro e lo saluta (2 volte il 3° giorno, 3 il 4°).
-  Gennaro, a fumetti: «Ma chesta chi è?».
+  Gennaro, a fumetti: «Lucia! Chella d''a fontana... ma tene pure na Vespa?» (o «Ma chesta chi è?», se alla fontana
+  non c'è mai andato).
 - **Giorno 5**: dopo 15 minuti squilla il telefono: 2 Margherite al **Pontile Nord**, pagate dal cliente. Quando Gennaro
   le ritira, il pizzaiolo lo **licenzia** («te si' miso in proprio!»), Gennaro nega, e **il tempo si ferma**. Al pontile
-  c'è la ragazza della Vespa: si chiama **Filomena**, dice di consegnare le pizze meglio di lui e vuole un bacio al
+  c'è la ragazza della Vespa, **Lucia**: le 7 pizze della fontana erano una prova, dice di consegnare le pizze meglio di lui e vuole un bacio al
   sapore di Margherita «dal secondo arrivato». Gennaro non è il secondo, e lei lo bacia. La giornata finisce lì.
-- **Giorni 6 e 7**: Filomena passa una volta al giorno; se la Vespa non è truccata, gli dice di truccarla.
+- **Giorni 6 e 7**: Lucia passa una volta al giorno; se la Vespa non è truccata, gli dice di truccarla.
 - **Giorno 8**: solo se Gennaro ha una **Vespa truccata**, altrimenti la storia finisce qui. A fine giornata il tempo non
-  va avanti finché Gennaro non va sotto **Castel dell'Ovo**: Filomena lo porta su, **a piedi**. In cima lui la bacia e le
+  va avanti finché Gennaro non va sotto **Castel dell'Ovo**: Lucia lo porta su, **a piedi**. In cima lui la bacia e le
   chiede se almeno è il miglior baciatore di Napoli. Lei dice di sì: **fidanzati**.
 - **Dal giorno 12**: ogni tanto Gennaro dice che vuole mettersi in proprio, e in qualunque pizzeria può chiedere quanto
   costa aprirne una: **200 € al giorno** di licenza, più **5000 €** anticipati (oppure **2000 €** e **150 € al giorno per
   18 giorni**). Se accetta, il tempo si ferma e Gennaro va dove vuole e preme **E** per aprire la sua pizzeria (lontano
-  dalle altre). Filomena sta fuori dal locale mentre lui consegna. Nella pizzeria sua non c'è paga fissa: Gennaro tiene
+  dalle altre). Lucia sta fuori dal locale mentre lui consegna. Nella pizzeria sua non c'è paga fissa: Gennaro tiene
   il **50%** di ogni consegna (più le mance), non può essere licenziato, e le spese per vivere salgono a **150-300 €**.
 
 Le rate e la licenza si pagano ogni sera e compaiono nel resoconto di fine giornata.
@@ -97,28 +105,12 @@ La partita si salva da sola ogni 15 secondi, quando si mette in pausa e quando s
 Le pizze si caricano passando davanti alla porta della pizzeria e si consegnano passando piano davanti al portone del
 cliente. La freccia attorno a Gennaro indica l'obiettivo più vicino.
 
-## Le due mappe
+## La mappa
 
-Nella schermata iniziale si sceglie la mappa (cambiarla ricarica la pagina; ogni mappa ha il suo salvataggio):
-
-- **Mappa 1 · Napoli**: la città da Bagnoli a San Giovanni a Teduccio, con il radar in alto a destra.
-- **Mappa 2 · Napoli Grande**: la stessa città più la **Napoli nord**, e **senza radar** (resta lo stradario, tasto M).
-  Strade nuove: Via Epomeo, Via Pigna, Via Pietravalle, Viale Traiano, Via Domenico Fontana, Via Cinthia,
-  Via Camaldolilli, Via Piave, Corso Amedeo di Savoia, Via Capodimonte, Via Colli Aminei, Calata Capodichino,
-  Via Nuova Poggioreale, Via del Riposo, Via Santa Maria a Cubito, Corso Secondigliano, Via Labriola e Viale della
-  Resistenza. Quartieri nuovi: Soccavo, Arenella, Capodimonte, Scampia e Capodichino, con la Reggia e il Bosco di
-  Capodimonte, l'Ospedale Cardarelli, le Vele di Scampia, l'aeroporto, il Parco dei Camaldoli e il Cimitero di
-  Poggioreale. La metro Linea 1 arriva a Rione Alto, Colli Aminei e Piscinola-Scampia.
-
-In entrambe le mappe il **Rettifilo** (Corso Umberto I) porta da Via Medina a Piazza Garibaldi, con l'**Università
-Federico II** fra Via Mezzocannone e il Rettifilo. Nella mappa 2 il **centro storico è più largo** (20 colonne in più
-fra Via Mezzocannone e Via Duomo): nuovi vicoli (Vico Sedil Capuano, Vico Zuroli, Vico Pallonetto a Santa Chiara, Via
-Vicaria Vecchia, Via Forcella, Vico della Pace), San Lorenzo Maggiore, la Chiesa dei Girolamini e Piazza Nicola Amore
-sul Rettifilo.
-
-Si può anche aprire direttamente una mappa con `?mappa=1` o `?mappa=2` nell'indirizzo, o premere **1** / **2** nella
-schermata iniziale. Se un salvataggio è stato fatto su una versione diversa della stessa mappa, la partita continua ma
-Gennaro riparte da Piazza del Plebiscito (e nessuno ricompare mai dentro un muro).
+Napoli da Bagnoli a San Giovanni a Teduccio, con il radar in alto a destra e lo stradario (tasto M). Il **Rettifilo**
+(Corso Umberto I) porta da Via Medina a Piazza Garibaldi, con l'**Università Federico II** fra Via Mezzocannone e il
+Rettifilo. Se un salvataggio è stato fatto su una versione diversa della mappa, la partita continua ma Gennaro riparte
+da Piazza del Plebiscito (e nessuno ricompare mai dentro un muro).
 
 ## Comandi
 
@@ -153,7 +145,7 @@ npm test
 ```
 
 I test (`tests/career.test.js`, `tests/story.test.js`) verificano le regole: assunzioni segrete, lo stage, la Vespa
-truccata e le rate, la pizzeria di Gennaro, la storia di Filomena, riassunzione dopo 10 giorni, ordini e ordini anticipati, mance per singola consegna, paga, licenziamenti, consegne extra, il calciatore e il suo bonus, i clienti speciali, l'officina, la riparazione, la missione segreta, il salvataggio, spese giornaliere e game over.
+truccata e le rate, la pizzeria di Gennaro, la storia di Lucia, riassunzione dopo 10 giorni, ordini e ordini anticipati, mance per singola consegna, paga, licenziamenti, consegne extra, il calciatore e il suo bonus, i clienti speciali, l'officina, la riparazione, la missione segreta, il salvataggio, spese giornaliere e game over.
 
 ## La città
 
@@ -170,14 +162,14 @@ A ovest c'è la spiaggia di Bagnoli: da sinistra il Pontile Nord e poi Nisida, c
 src/
   main.js              ciclo di gioco: input → simulazione → rendering
   core/                matematica, colori, formattazione, tempo
-  data/                dati puri: geografia di Napoli (city.js: le due mappe; la 2 sposta tutto di OY righe e
-                       aggiunge la Napoli nord), persone, menù e regole delle pizzerie
+  data/                dati puri: geografia di Napoli (city.js), persone, clienti speciali (vip.js), menù e
+                       regole delle pizzerie
   world/               costruzione della mappa a tile, collisioni, alberi; roadnet.js: incroci, uscite dalla città e
                        parcheggi per il traffico
   entities/            Gennaro, Vespe, pedoni, traffico, funicolari e metro
   game/
     career.js          regole del lavoro (logica pura, testata)
-    story.js           la storia di Filomena: quando passa, telefonata, pontile, castello, pizzeria propria
+    story.js           la storia di Lucia: quando passa, telefonata, pontile, castello, pizzeria propria
     addresses.js       indirizzi casuali dei clienti
     save.js            salvataggio nel browser (localStorage)
     job.js             collega la carriera al gioco: pizzerie, notifiche, dialoghi

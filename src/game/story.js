@@ -1,15 +1,15 @@
-// La storia di Gennaro e Filomena. Logica pura, come la carriera: riceve la posizione del fattorino,
+// La storia di Gennaro e Lucia. Logica pura, come la carriera: riceve la posizione del fattorino,
 // ferma o fa ripartire il tempo della carriera e notifica le scene tramite `onEvent`. Le scene vere
 // (fumetti, baci, la ragazza in Vespa) le recita main.js e poi chiama `finishPier` / `finishCastle`.
 //
-//   giorni 3-4  Filomena passa in Vespa e saluta Gennaro (2 volte il 3°, 3 volte il 4°): «Ma chesta chi è?»
+//   giorni 3-4  Lucia passa in Vespa e saluta Gennaro (2 volte il 3°, 3 volte il 4°): «Ma chesta chi è?»
 //   giorno 5    dopo 15 minuti una telefonata: 2 Margherite al Pontile Nord. Al ritiro il pizzaiolo lo
-//               licenzia («te si' miso in proprio!»), il giorno si ferma; al pontile c'è Filomena e il bacio.
-//   giorni 6-7  Filomena passa una volta; se la Vespa non è truccata gli dice di truccarla.
+//               licenzia («te si' miso in proprio!»), il giorno si ferma; al pontile c'è Lucia e il bacio.
+//   giorni 6-7  Lucia passa una volta; se la Vespa non è truccata gli dice di truccarla.
 //   giorno 8    solo con la Vespa truccata: a fine giornata il tempo si ferma finché Gennaro non va a
 //               Castel dell'Ovo, sale a piedi con lei e si fidanzano. Altrimenti la storia finisce qui.
 //   giorno 12+  Gennaro vuole mettersi in proprio: comprata la pizzeria, il giorno si ferma finché non
-//               sceglie dove aprirla; Filomena sta fuori dal locale.
+//               sceglie dove aprirla; Lucia sta fuori dal locale.
 
 import { OrderKind } from './career.js';
 
@@ -17,8 +17,8 @@ export const Phase = Object.freeze({
   START: 'start', // prima della telefonata
   CALL: 'call', // telefonata ricevuta: le Margherite sono da ritirare
   PIER: 'pier', // licenziato, tempo fermo: le Margherite vanno al Pontile Nord
-  PIER_SCENE: 'pierScene', // al pontile con Filomena
-  MET: 'met', // conosce Filomena
+  PIER_SCENE: 'pierScene', // al pontile con Lucia
+  MET: 'met', // conosce Lucia
   CASTLE: 'castle', // fine del giorno 8: lei aspetta sotto Castel dell'Ovo
   CLIMB: 'castleClimb', // si sale a piedi
   TOP: 'castleTop', // in cima: il bacio
@@ -28,7 +28,7 @@ export const Phase = Object.freeze({
   OVER: 'over', // la storia è finita (al giorno 8 la Vespa non era truccata)
 });
 
-export const MEET_RANGE = 70; // px: sotto il castello, vicino a Filomena
+export const MEET_RANGE = 70; // px: sotto il castello, vicino a Lucia
 export const DOOR_RANGE = 44; // px: la porta del castello
 
 export class Story {
@@ -40,7 +40,7 @@ export class Story {
     Object.assign(this, { career, pier, castle, onEvent });
     this.rules = career.rules.story;
     this.phase = Phase.START;
-    this.visits = {}; // giorno → quante volte Filomena è già passata
+    this.visits = {}; // giorno → quante volte Lucia è già passata
     this.orderNumber = null; // l'ordine delle 2 Margherite
   }
 
@@ -68,7 +68,7 @@ export class Story {
     const near = ([x, y], range) => Math.hypot(courier.x - x, courier.y - y) < range;
     const onStreet = Number.isFinite(courier.x);
 
-    // Filomena passa a salutare, a intervalli regolari durante la giornata.
+    // Lucia passa a salutare, a intervalli regolari durante la giornata.
     const plan = rules.visits[day];
     const done = this.visits[day] ?? 0;
     if (
@@ -79,7 +79,7 @@ export class Story {
       elapsed >= (career.rules.dayLength * (done + 1)) / (plan + 1)
     ) {
       this.visits[day] = done + 1;
-      this.emit('filomenaVisit', { day, visit: done + 1, tuneHint: day >= 6 && !career.hasTunedVespa });
+      this.emit('luciaVisit', { day, visit: done + 1, tuneHint: day >= 6 && !career.hasTunedVespa });
     }
 
     switch (this.phase) {
@@ -185,7 +185,7 @@ export class Story {
     return true;
   }
 
-  /** Opens it here (if the spot is good): time runs again, and Filomena waits outside. */
+  /** Opens it here (if the spot is good): time runs again, and Lucia waits outside. */
   openShopAt(pos, look) {
     if (this.phase !== Phase.PLACING || !this.career.openOwnShop(pos, look)) return false;
     this.career.timeLimit = null;

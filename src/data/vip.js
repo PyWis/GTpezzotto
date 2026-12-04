@@ -2,33 +2,34 @@
 // monumento e chiede sempre 7 pizze. `at` è in coordinate-tile (un punto pedonale accanto al monumento).
 // Ogni dialogo è una lista di battute: ['g', …] è Gennaro, ['c', …] è il cliente.
 // `first` è il primo incontro, `again` le volte successive.
+//
+// La prima è sempre Lucia, la ragazza della Vespa: è una sola consegna, che fa parte della sua storia
+// (vedi game/story.js), e dopo non chiama più. `afterShop`: chiamano solo quando Gennaro ha aperto la
+// sua pizzeria.
 
 export const VIP_COLOR = '#ff6fd8';
+
+/** Lucia, la ragazza della Vespa: lo stesso aspetto alla fontana, in Vespa e fuori dalla pizzeria. */
+export const LUCIA_LOOK = { shirt: '#ff4f7b', trousers: '#2b2b3a', hair: '#4a2410', skin: '#e9bb98' };
 
 export const VIP_CUSTOMERS = [
   {
     name: 'Lucia',
     place: "Fontana dell'Esedra, Mostra d'Oltremare",
     at: [62.5, 80.5],
-    look: { shirt: '#f2c14e', trousers: '#2f6fb5', hair: '#3b2416', skin: '#e8b994' },
+    look: LUCIA_LOOK,
     call: "Gennà, ccà, vicino 'a fontana!",
     first: [
       ['c', 'Gennà! Finalmente. Sette pizze, e ancora fumano: bravo.'],
-      ['g', 'Signora Lucia, ma pecché proprio io? Ce stanno tanti fattorini a Napule.'],
-      ['c', "Pecché in città se parla 'e te, guagliò. Ce stanno clienti ca vonno ca 'e pizze 'e porta sulo Gennaro."],
+      ['g', "E tu chi si'? Comme saje 'o nomme mio?"],
+      ['c', "Me chiammo Lucia. In città se parla 'e te, guagliò: ce stanno clienti ca vonno 'e pizze sulo 'a Gennaro."],
       ['g', 'Sulo io? E chi so’ sti clienti?'],
       [
         'c',
         "Gente 'e core, sparsa pe' tutta Napule: vicino 'e monumenti, 'e castelle, 'e piazze. Quanno chiammano, chiammano a te.",
       ],
       ['g', 'Quando hai bisogno di una pizza devi solo chiamarmi!'],
-    ],
-    again: [
-      ['c', "Gennà, 'o sole ncopp' 'a fontana e na pizza calda: che ce vo' cchiù?"],
-      ['g', "Sette pizze pe' vuje sola, Lucia?"],
-      ['c', "Ma qua' sola! Oggi ce sta tutta 'a famiglia a fà 'o picnic 'a Mostra."],
-      ['g', 'Allora buon appetito a tutti quanti!'],
-      ['c', "E tu ricuordete: 'e clienti speciali parlano sempe 'e te."],
+      ['c', "Nun te preoccupà, Gennà. Ce vedimmo ampresso... cchiù ampresso 'e chello ca pienze."],
     ],
   },
   {
@@ -241,6 +242,68 @@ export const VIP_CUSTOMERS = [
       ['c', "'O capo ha firmato 'a delibera: 'a pizza 'e Gennaro è obbligatoria."],
       ['g', 'Cu timbro e firma?'],
       ['c', 'Cu timbro, firma e mozzarella. Grazie, Gennà!'],
+    ],
+  },
+  // ---------------------------------------------------------------- dopo l'apertura della pizzeria
+  {
+    name: 'Rosaria',
+    place: 'Villa Floridiana, Vomero',
+    at: [146.5, 53.5],
+    afterShop: true,
+    look: { shirt: '#1f1f2a', trousers: '#1f1f2a', hair: '#b8b0a6', skin: '#f0c9a8' },
+    call: "Gennà, 'a critica aspetta!",
+    first: [
+      ['c', "Gennà, scrivo 'e recensioni 'e pizzerie p'o giornale. M'hanno ditto ca mo' tiene na pizzeria toja."],
+      ['g', "Sissignora! E 'e pizze 'e porto ancora io, ca so' 'o cchiù veloce."],
+      ['c', "Sette pizze, sette assaggi. Si sulo una è fredda, scrivo ca si' nu fattorino e basta."],
+      ['g', 'Assaggiate, assaggiate. Ancora fumano.'],
+      ['c', "Mmm... Cinque stelle. E dicite a chella guagliona fora d'o locale ca 'e fiori int' 'a vetrina so' belle."],
+      ['g', "Lucia? 'E fiori l'ha mise essa!"],
+    ],
+    again: [
+      ['c', "Gennà, 'a recensione è asciuta: 'a gente fa 'a fila fora d'a pizzeria toja."],
+      ['g', "E io 'e pizze 'e porto 'o stesso, ca 'a fila nun se magna!"],
+      ['c', "Brava, brava. Mo' sette pizze pe' 'a redazione: chiste nun 'e recensisco, chiste 'e magno."],
+    ],
+  },
+  {
+    name: 'Totonno',
+    place: 'Piazza del Gesù Nuovo',
+    at: [186.5, 45.5],
+    afterShop: true,
+    look: { shirt: '#f4f1ea', trousers: '#f4f1ea', hair: '#e6e2da', skin: '#d39c76' },
+    call: "Guagliò! 'O maestro te chiamma!",
+    first: [
+      ['c', "Guagliò, io aggio fatto 'o pizzaiolo sessant'anne, ccà int' 'e vicoli. Mo' famme assaggià 'a pizza toja."],
+      ['g', "Maestro, è n'onore. Sette pizze d'a pizzeria mia."],
+      ['c', "'O cornicione è buono. 'A mozzarella... pure. Chi t'ha 'mparato?"],
+      ['g', "Aggio guardato 'e pizzaiuole pe' anne, ogni vota ca jevo a piglià 'e pizze."],
+      ['c', "E se vede. Fattorino primma, padrone mo'. Accussì se fa a Napule."],
+    ],
+    again: [
+      ['c', "Gennà, n'ato poco 'e sale int' 'a pasta, e simmo perfetti."],
+      ['g', "Maestro, 'o dico subito 'o forno."],
+      ['c', "E nun 'a fà maje aspettà, 'a pizza. 'A pizza aspetta sulo 'o fattorino bbuono: tu."],
+    ],
+  },
+  {
+    name: 'Raffaele',
+    place: 'Molo Beverello',
+    at: [204.5, 83.5],
+    afterShop: true,
+    look: { shirt: '#f2f0e8', trousers: '#1f2f4a', hair: '#2a2420', skin: '#b97f59' },
+    call: "Gennà, l'aliscafo sta pe' partì!",
+    first: [
+      ['c', "Gennà, so' 'o comandante Raffaele, l'aliscafo pe' Capri. Partimmo fra cinche minute."],
+      ['g', "Sette pizze pe' l'equipaggio, comandà?"],
+      ['c', "Pe' l'equipaggio e pe' nu turista americano ca nun ha maje magnato na pizza vera."],
+      ['g', "Allora dicitece ca chesta vene d'a pizzeria 'e Gennaro."],
+      ['c', "Già 'o sape: a Napule se parla sulo d'a pizzeria toja. Vo' venì sulo pe' tte."],
+    ],
+    again: [
+      ['c', "Gennà, a Capri 'e pizze toje arrivano ancora calde. Comme faje?"],
+      ['g', "'A Vespa va comme l'aliscafo, comandà!"],
+      ['c', "E allora 'a prossima vota t'aspetto a Ischia. Sette pizze, comme sempe."],
     ],
   },
 ];

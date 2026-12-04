@@ -1,7 +1,7 @@
 // NAPULE — Grand Theft Vespa. Entry point: wires input, simulation and rendering.
 
 import { time } from './core/time.js';
-import { chooseMap, HAS_RADAR, LANDMARKS, MAP_ID, STADIUM_GATE, TILE, VESUVIUS, districtAt } from './data/city.js';
+import { LANDMARKS, STADIUM_GATE, TILE, VESUVIUS, districtAt } from './data/city.js';
 import { HORN_REPLIES, RUMORS } from './data/people.js';
 import { audio, initAudio, setEngine, sfx, toggleMute } from './audio.js';
 import { bindInput, keys, onCommand } from './input.js';
@@ -40,7 +40,6 @@ import {
   career,
   CASTLE,
   conditionPct,
-  FILOMENA_COLOR,
   currentObjective,
   footballerOrder,
   GARAGE,
@@ -68,6 +67,7 @@ import {
 import { clearSave, loadGame, readSave, saveGame } from './game/save.js';
 import { MAX_HANDOFF_SPEED, OWN_SHOP_ID } from './game/career.js';
 import { PIZZERIAS, RULES } from './data/pizza.js';
+import { LUCIA_LOOK } from './data/vip.js';
 import { canvas, ctx, resize, screen } from './render/canvas.js';
 import {
   addShake,
@@ -258,7 +258,7 @@ function bindPointer() {
   canvas.addEventListener('pointerdown', (e) => {
     if (!playing()) return;
     if (!streetMap.open) {
-      if (HAS_RADAR && inside(radarRect(), e.clientX, e.clientY)) openStreetMap(player);
+      if (inside(radarRect(), e.clientX, e.clientY)) openStreetMap(player);
       return;
     }
     pointers.set(e.pointerId, [e.clientX, e.clientY]);
@@ -342,7 +342,7 @@ function update(dt) {
   updateVip(dt);
   updateMechanics(dt);
   updatePizzaiolo(dt);
-  updateFilomena(dt);
+  updateLucia(dt);
   updateTalks(dt);
   updateLegend(dt);
   updateRumors(dt);
@@ -447,10 +447,10 @@ function hintText() {
     case Phase.TOP:
       return '';
     case Phase.CASTLE:
-      return "Il giorno non finisce: Filomena t'aspetta sotto Castel dell'Ovo";
+      return "Il giorno non finisce: Lucia t'aspetta sotto Castel dell'Ovo";
     case Phase.CLIMB:
       return player.mode === 'foot'
-        ? 'Sali a piedi sul castello con Filomena: segui la freccia'
+        ? 'Sali a piedi sul castello con Lucia: segui la freccia'
         : 'Scendi dalla Vespa (E): sul castello si sale a piedi';
     case Phase.PLACING:
       return 'Il tempo è fermo: scegli dove aprire la tua pizzeria e premi E';
@@ -543,11 +543,10 @@ function drawVip() {
 }
 
 // ---------------------------------------------------------------------------
-// The story: Filomena, the pier, Castel dell'Ovo, the new pizzeria
+// The story: Lucia, the pier, Castel dell'Ovo, the new pizzeria
 // ---------------------------------------------------------------------------
-const FILOMENA_LOOK = { shirt: FILOMENA_COLOR, trousers: '#2b2b3a', hair: '#4a2410', skin: '#e9bb98' };
-const filomena = { ...FILOMENA_LOOK, x: 0, y: 0, a: 0, h: 0.5, say: '', sayT: 0, walk: 0, moving: false };
-const filomenaVespa = { x: 0, y: 0, a: 0, v: 0, color: '#f2f2ea' };
+const lucia = { ...LUCIA_LOOK, x: 0, y: 0, a: 0, h: 0.5, say: '', sayT: 0, walk: 0, moving: false };
+const luciaVespa = { x: 0, y: 0, a: 0, v: 0, color: '#f2f2ea' };
 const pick = (list) => list[Math.floor(Math.random() * list.length)];
 
 /** A scene that holds Gennaro still (on top of the castle) or keeps him close (talking with a VIP). */
@@ -574,7 +573,10 @@ function holdPlayer() {
   if (!isTalking(vip) && !isTalking(player)) say(vip, "Gennà, addò vaje? Nun aggio fernuto 'e parlà!", 2);
 }
 
-// Day 3-4 (and 6-7): Filomena rides up on her Vespa, says hi and rides off. «Ma chesta chi è?»
+/** Has Gennaro already brought her the 7 pizzas at the Fontana dell'Esedra (her first special order)? */
+const metAtFountain = () => (career.vipVisits.get(RULES.vip.first) ?? 0) > 0;
+
+// Day 3-4 (and 6-7): Lucia rides up on her Vespa, says hi and rides off. «Ma chesta chi è?»
 const ride = { active: false, state: '', t: 0, lines: [] };
 const RIDE_SPEED = 430;
 const GREETINGS = [
@@ -584,6 +586,12 @@ const GREETINGS = [
   "Gennà, t'aggio superato n'ata vota!",
 ];
 const WHO_IS_SHE = ['Ma chesta chi è?', "Ma chi è chesta? E comme sape 'o nomme mio?", "N'ata vota chesta? Ma chi è?"];
+/** …or, if he met her at the fountain: he knows her name, not who she really is. */
+const LUCIA_AGAIN = [
+  "Lucia! Chella d''a fontana... ma tene pure na Vespa?",
+  "N'ata vota Lucia? Ma chi è overamente?",
+  'Lucia... ma comme fa a sapé sempe addò stongo?',
+];
 const TUNE_HINT = "Gennà, ma comme vaje chiano! Fatte truccà 'o motorino a Fuorigrotta!";
 
 function startRide({ tuneHint }) {
@@ -595,15 +603,19 @@ function startRide({ tuneHint }) {
     if (!collides(x, y, 9, Solid.VESPA)) spot = [x, y];
   }
   const [x, y] = spot ?? [player.x - 380, player.y];
-  Object.assign(filomenaVespa, { x, y, a: Math.atan2(player.y - y, player.x - x), v: RIDE_SPEED });
-  ride.lines = [[filomena, pick(GREETINGS)], [player, pick(WHO_IS_SHE)], ...(tuneHint ? [[filomena, TUNE_HINT]] : [])];
+  Object.assign(luciaVespa, { x, y, a: Math.atan2(player.y - y, player.x - x), v: RIDE_SPEED });
+  ride.lines = [
+    [lucia, pick(GREETINGS)],
+    [player, pick(metAtFountain() ? LUCIA_AGAIN : WHO_IS_SHE)],
+    ...(tuneHint ? [[lucia, TUNE_HINT]] : []),
+  ];
   Object.assign(ride, { active: true, state: 'approach', t: 0 });
   sfx.horn();
 }
 
 function updateRide(dt) {
   ride.t += dt;
-  const v = filomenaVespa;
+  const v = luciaVespa;
   const d = Math.hypot(player.x - v.x, player.y - v.y);
   const toward = Math.atan2(player.y - v.y, player.x - v.x);
   if (ride.state === 'approach' || ride.state === 'talk') {
@@ -626,11 +638,11 @@ function updateRide(dt) {
   }
   v.x += Math.cos(v.a) * v.v * dt;
   v.y += Math.sin(v.a) * v.v * dt;
-  Object.assign(filomena, { x: v.x, y: v.y, h: 0.5 });
+  Object.assign(lucia, { x: v.x, y: v.y, h: 0.5 });
 }
 
-/** Where Filomena is right now, outside of her Vespa rides (null: not around). */
-function filomenaSpot() {
+/** Where Lucia is right now, outside of her Vespa rides (null: not around). */
+function luciaSpot() {
   switch (story.phase) {
     case Phase.PIER:
     case Phase.PIER_SCENE:
@@ -643,7 +655,7 @@ function filomenaSpot() {
   return null;
 }
 
-const filomenaVisible = () => ride.active || scene.top || story.phase === Phase.CLIMB || !!filomenaSpot();
+const luciaVisible = () => ride.active || scene.top || story.phase === Phase.CLIMB || !!luciaSpot();
 const OWNER_LINES = ["Jamme, Gennà, 'e pizze se fanno fredde!", 'Sto ccà, ammore!', 'Chi va cchiù veloce, io o tu?'];
 const OWN_SHOP_WISH = [
   'Me voglio mettere in proprio...',
@@ -652,37 +664,33 @@ const OWN_SHOP_WISH = [
 ];
 const wish = { wait: 30 };
 
-function updateFilomena(dt) {
-  if (filomena.sayT > 0) filomena.sayT -= dt;
+function updateLucia(dt) {
+  if (lucia.sayT > 0) lucia.sayT -= dt;
   if (topGennaro.sayT > 0) topGennaro.sayT -= dt;
-  filomena.moving = false;
+  lucia.moving = false;
   if (ride.active) return updateRide(dt);
   if (scene.top) return;
   if (story.phase === Phase.CLIMB) {
     // Lascia la Vespa e cammina dietro a Gennaro.
-    const d = Math.hypot(player.x - filomena.x, player.y - filomena.y);
-    filomena.a = Math.atan2(player.y - filomena.y, player.x - filomena.x);
-    if (d > 400) Object.assign(filomena, { x: player.x - 30, y: player.y });
+    const d = Math.hypot(player.x - lucia.x, player.y - lucia.y);
+    lucia.a = Math.atan2(player.y - lucia.y, player.x - lucia.x);
+    if (d > 400) Object.assign(lucia, { x: player.x - 30, y: player.y });
     else if (d > 34) {
       const step = Math.min(d - 34, 210 * dt);
-      filomena.x += Math.cos(filomena.a) * step;
-      filomena.y += Math.sin(filomena.a) * step;
-      filomena.moving = true;
-      filomena.walk += dt * 10;
+      lucia.x += Math.cos(lucia.a) * step;
+      lucia.y += Math.sin(lucia.a) * step;
+      lucia.moving = true;
+      lucia.walk += dt * 10;
     }
-    filomena.h = 0.5;
+    lucia.h = 0.5;
     return;
   }
-  const spot = filomenaSpot();
+  const spot = luciaSpot();
   if (spot) {
-    Object.assign(filomena, { x: spot[0], y: spot[1], h: 0.5, a: Math.atan2(player.y - spot[1], player.x - spot[0]) });
-    Object.assign(filomenaVespa, { x: spot[0] + 4, y: spot[1] + 20, a: 0, v: 0 });
-    if (
-      story.phase === Phase.OWNER &&
-      !isTalking(filomena) &&
-      Math.hypot(player.x - filomena.x, player.y - filomena.y) < 200
-    )
-      if (Math.random() < dt * 0.08) say(filomena, pick(OWNER_LINES), 2.6);
+    Object.assign(lucia, { x: spot[0], y: spot[1], h: 0.5, a: Math.atan2(player.y - spot[1], player.x - spot[0]) });
+    Object.assign(luciaVespa, { x: spot[0] + 4, y: spot[1] + 20, a: 0, v: 0 });
+    if (story.phase === Phase.OWNER && !isTalking(lucia) && Math.hypot(player.x - lucia.x, player.y - lucia.y) < 200)
+      if (Math.random() < dt * 0.08) say(lucia, pick(OWNER_LINES), 2.6);
   }
   // Dal giorno 12 Gennaro ci pensa: vuole mettersi in proprio.
   if (story.canBuyShop && isOnStreet()) {
@@ -694,11 +702,11 @@ function updateFilomena(dt) {
   }
 }
 
-function drawFilomena() {
-  if (scene.top || !filomenaVisible() || !isVisible(filomena.x, filomena.y)) return;
-  if (ride.active) return drawVespa(filomenaVespa, filomena, 1);
-  if (story.phase !== Phase.CLIMB) drawVespa(filomenaVespa); // parcheggiata accanto a lei
-  drawPerson(...toScreen(filomena.x, filomena.y), filomena.a, filomena, filomena.walk, filomena.moving);
+function drawLucia() {
+  if (scene.top || !luciaVisible() || !isVisible(lucia.x, lucia.y)) return;
+  if (ride.active) return drawVespa(luciaVespa, lucia, 1);
+  if (story.phase !== Phase.CLIMB) drawVespa(luciaVespa); // parcheggiata accanto a lei
+  drawPerson(...toScreen(lucia.x, lucia.y), lucia.a, lucia, lucia.walk, lucia.moving);
 }
 
 /** On top of Castel dell'Ovo, the two of them, drawn above the roof. */
@@ -707,7 +715,7 @@ function drawCastleTop() {
   const [gx, gy] = CASTLE.top;
   for (const [who, x] of [
     [player, gx - 9],
-    [filomena, gx + 9],
+    [lucia, gx + 9],
   ]) {
     const [sx, sy] = project(x, gy, TOP_H);
     drawPerson(sx, sy, who === player ? 0 : Math.PI, who, 0, false);
@@ -718,7 +726,7 @@ function drawCastleTop() {
 const KISS_TIME = 2.6;
 const kiss = { t: 0, x: 0, y: 0, h: 0.5 };
 function startKiss(where) {
-  const [x, y, h] = where === 'top' ? [CASTLE.top[0], CASTLE.top[1], TOP_H] : [filomena.x, filomena.y, 0.5];
+  const [x, y, h] = where === 'top' ? [CASTLE.top[0], CASTLE.top[1], TOP_H] : [lucia.x, lucia.y, 0.5];
   Object.assign(kiss, { t: KISS_TIME, x, y, h });
   sfx.coins();
 }
@@ -749,7 +757,7 @@ const hearing =
     Math.hypot(player.x - who.x, player.y - who.y) < range;
 
 const STORY_SCENES = {
-  filomenaVisit: ({ tuneHint }) => !ride.active && startRide({ tuneHint }),
+  luciaVisit: ({ tuneHint }) => !ride.active && startRide({ tuneHint }),
   storyFired: ({ pizzeria }) => {
     pizzaiolo.shop = pizzeria;
     updatePizzaiolo(0);
@@ -767,26 +775,33 @@ const STORY_SCENES = {
   pier: ({ done }) =>
     startTalk({
       lines: [
-        [filomena, 'Finalmente! Doje Margherite, belle calde.'],
-        [player, "Ma tu si' chella d''a Vespa! Si' tu ca m'hê chiammato?"],
-        [filomena, "Me chiammo Filomena. E 'e pizze 'e consegno meglio 'e te."],
+        [lucia, 'Finalmente! Doje Margherite, belle calde.'],
+        ...(metAtFountain()
+          ? [
+              [player, "Lucia! Si' tu ca m'hê chiammato? Primma 'a fontana, po' 'a Vespa, mo' 'o pontile..."],
+              [lucia, "'E sette pizze d''a fontana erano na prova. 'E pizze 'e consegno pur'io, e meglio 'e te."],
+            ]
+          : [
+              [player, "Ma tu si' chella d''a Vespa! Si' tu ca m'hê chiammato?"],
+              [lucia, "Me chiammo Lucia. E 'e pizze 'e consegno meglio 'e te."],
+            ]),
         [player, 'Chesto è tutto da vedé!'],
-        [filomena, "Però voglio nu bacio al sapore 'e Margherita... d''o secondo arrivato."],
+        [lucia, "Però voglio nu bacio al sapore 'e Margherita... d''o secondo arrivato."],
         [player, "Io nun so' 'o secondo!"],
-        [filomena, 'Sì, sì... vieni ccà.'],
+        [lucia, 'Sì, sì... vieni ccà.'],
         ['kiss', 'pier'],
       ],
-      canHear: hearing(filomena),
+      canHear: hearing(lucia),
       onEnd: () => {
         done();
-        showBanner('Filomena', 4);
+        showBanner('Lucia', 4);
       },
     }),
   castleMeet: () =>
     startTalk({
       lines: [
-        [filomena, "Gennà! Si' venuto."],
-        [filomena, "Lassa 'a Vespa: saglimmo ncoppa 'o castello, a pere."],
+        [lucia, "Gennà! Si' venuto."],
+        [lucia, "Lassa 'a Vespa: saglimmo ncoppa 'o castello, a pere."],
         [player, 'Jamme!'],
       ],
       canHear: () => true,
@@ -796,17 +811,17 @@ const STORY_SCENES = {
     scene.hold = { x: player.x, y: player.y };
     const [gx, gy] = CASTLE.top;
     Object.assign(topGennaro, { x: gx - 9, y: gy, say: '', sayT: 0 });
-    Object.assign(filomena, { x: gx + 9, y: gy, h: TOP_H + 0.5, say: '', sayT: 0 });
-    talks.length = 0; // Filomena non deve finire altre frasi a terra
+    Object.assign(lucia, { x: gx + 9, y: gy, h: TOP_H + 0.5, say: '', sayT: 0 });
+    talks.length = 0; // Lucia non deve finire altre frasi a terra
     startTalk({
       lines: [
         [topGennaro, "Che bella Napule 'a ccà ncoppa..."],
-        [filomena, "E 'o Vesuvio, Gennà, 'o vide?"],
+        [lucia, "E 'o Vesuvio, Gennà, 'o vide?"],
         ['kiss', 'top'],
         [topGennaro, "Dimme 'a verità: almeno so' 'o meglio vasatore 'e Napule?"],
-        [filomena, "Sì, Gennà. 'O meglio."],
+        [lucia, "Sì, Gennà. 'O meglio."],
         [topGennaro, 'Allora... ce fidanzammo?'],
-        [filomena, 'Ce simmo già fidanzati, scemo!'],
+        [lucia, 'Ce simmo già fidanzati, scemo!'],
       ],
       canHear: () => true,
       onEnd: () => {
@@ -863,7 +878,7 @@ function updatePizzaiolo(dt) {
 
 const pizzaioloVisible = () =>
   !!pizzaiolo.shop &&
-  pizzaiolo.shop.id !== OWN_SHOP_ID && // nella pizzeria sua alla porta c'è Filomena
+  pizzaiolo.shop.id !== OWN_SHOP_ID && // nella pizzeria sua alla porta c'è Lucia
   (career.job?.pizzeria === pizzaiolo.shop || isTalking(pizzaiolo));
 
 function drawPizzaiolo() {
@@ -1016,7 +1031,7 @@ function drawWorld() {
   drawVip();
   drawMechanics();
   drawPizzaiolo();
-  drawFilomena();
+  drawLucia();
   drawLegend();
   if (scene.top) {
     // Gennaro è in cima al castello: lo disegniamo lassù, dopo i palazzi.
@@ -1046,7 +1061,7 @@ function drawWorld() {
   for (const m of mechanics) if (isTalking(m) && isVisible(m.x, m.y)) drawBubble(m.x, m.y, m.say);
   if (pizzaioloVisible() && isTalking(pizzaiolo)) drawBubble(pizzaiolo.x, pizzaiolo.y, pizzaiolo.say);
   if (legendVisible() && isTalking(legend)) drawBubble(legend.x, legend.y, legend.say);
-  if (filomenaVisible() && isTalking(filomena)) drawBubble(filomena.x, filomena.y, filomena.say, filomena.h);
+  if (luciaVisible() && isTalking(lucia)) drawBubble(lucia.x, lucia.y, lucia.say, lucia.h);
   if (isTalking(player)) drawBubble(player.x, player.y, player.say);
   if (scene.top && isTalking(topGennaro)) drawBubble(topGennaro.x, topGennaro.y, topGennaro.say, TOP_H + 0.5);
   drawKiss();
@@ -1065,7 +1080,7 @@ function render() {
     ...jobMarkers(time.t),
   ];
   if (game.started) {
-    if (HAS_RADAR) drawRadar(player, markers);
+    drawRadar(player, markers);
     drawHud({
       career,
       player,
@@ -1077,7 +1092,7 @@ function render() {
       },
       prompt: promptText(),
       hint: hintText(),
-      radarBottom: HAS_RADAR ? radarRect().y + radarRect().h : 2,
+      radarBottom: radarRect().y + radarRect().h,
     });
   }
   if (streetMap.open) drawStreetMap(player, markers);
@@ -1133,22 +1148,6 @@ document.getElementById('mute').onclick = () => {
   setMuted(toggleMute());
 };
 document.getElementById('go').onclick = start;
-// Le due mappe sono link (?mappa=1|2): cambiare mappa ricarica la pagina, e ognuna ha il suo salvataggio.
-const mapLinks = [...document.querySelectorAll('#maps a')];
-for (const a of mapLinks) {
-  const id = Number(a.dataset.map);
-  a.classList.toggle('on', id === MAP_ID);
-  a.onclick = (e) => {
-    if (id === MAP_ID) return e.preventDefault(); // è già questa
-    chooseMap(id);
-    game.resetting = true; // niente salvataggio mentre si cambia mappa
-  };
-}
-// Dalla tastiera: 1 o 2 nella schermata iniziale.
-addEventListener('keydown', (e) => {
-  if (game.started || !['1', '2'].includes(e.key)) return;
-  mapLinks.find((a) => a.dataset.map === e.key)?.click();
-});
 document.getElementById('pause').onclick = () => playing() && pause();
 if (game.loaded) {
   document.getElementById('go').textContent = `CONTINUA · GIORNO ${career.day}`;

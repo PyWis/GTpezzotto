@@ -42,7 +42,7 @@ export const OrderKind = Object.freeze({
   FOOTBALLER: 'footballer',
   LEGEND: 'legend',
   VIP: 'vip',
-  STORY: 'story', // le 2 Margherite per il Pontile Nord (la storia di Filomena)
+  STORY: 'story', // le 2 Margherite per il Pontile Nord (la storia di Lucia)
 });
 
 /** Gennaro's own pizzeria, once he opens it. */
@@ -363,14 +363,21 @@ export class Career {
     return this.nextVip();
   }
 
-  /** Lucia first; then someone Gennaro hasn't met yet; once he knows them all, anyone. */
+  /**
+   * Lucia first, and only once: her delivery is part of her story (only until `firstUntilDay`, before she
+   * calls for the Margherite). Then someone Gennaro hasn't met yet; once he knows them all, anyone. The
+   * `afterShop` customers call only once Gennaro has opened his own pizzeria. Null: nobody can call.
+   */
   nextVip() {
     const { vips, rng } = this;
-    const met = (v) => (this.vipVisits.get(v.name) ?? 0) > 0;
-    const first = vips.find((v) => v.name === this.rules.vip.first);
-    if (first && !met(first)) return first;
-    const unmet = vips.filter((v) => !met(v));
-    return pick(unmet.length ? unmet : vips, rng);
+    const v = this.rules.vip;
+    const met = (c) => (this.vipVisits.get(c.name) ?? 0) > 0;
+    const first = vips.find((c) => c.name === v.first);
+    if (first && !met(first) && this.day <= (v.firstUntilDay ?? Infinity)) return first;
+    const open = vips.filter((c) => c !== first && (!c.afterShop || this.ownShop));
+    if (!open.length) return null;
+    const unmet = open.filter((c) => !met(c));
+    return pick(unmet.length ? unmet : open, rng);
   }
 
   // ---------------------------------------------------------------- side jobs

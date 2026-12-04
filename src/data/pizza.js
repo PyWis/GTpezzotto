@@ -98,7 +98,7 @@ export const RULES = Object.freeze({
     pizzasPerOrder: [5, 12], // …e fino a 12 pizze
   },
   ownShop: {
-    fromDay: 12, // dal giorno 12 (se fidanzato con Filomena) Gennaro può aprire una pizzeria sua
+    fromDay: 12, // dal giorno 12 (se fidanzato con Lucia) Gennaro può aprire una pizzeria sua
     cost: 5000, // tutto subito…
     deposit: 2000, // …oppure 2000 € subito…
     installment: { amount: 150, days: 18 }, // …e 150 € al giorno per 18 giorni
@@ -108,7 +108,7 @@ export const RULES = Object.freeze({
     minDistance: 12 * TILE, // px dalle altre pizzerie
   },
   story: {
-    visits: { 3: 2, 4: 3, 6: 1, 7: 1 }, // quante volte Filomena saluta Gennaro, per giorno
+    visits: { 3: 2, 4: 3, 6: 1, 7: 1 }, // quante volte Lucia saluta Gennaro, per giorno
     callDay: 5, // il giorno della telefonata…
     callAfter: 15 * 60, // …dopo 15 minuti
     castleDay: 8, // a fine giornata, se la Vespa è truccata: Castel dell'Ovo
@@ -126,7 +126,8 @@ export const RULES = Object.freeze({
   },
   vip: {
     fromDay: 2, // il primo giorno niente clienti speciali
-    first: 'Lucia', // la prima è sempre lei
+    first: 'Lucia', // la prima è sempre Lucia, la ragazza della Vespa: una volta sola, fa parte della sua storia
+    firstUntilDay: 4, // …e solo fino al giorno 4 (il 5 chiama per le Margherite del pontile)
     afterOrders: 3, // dopo il terzo ordine della giornata…
     chance: 0.2, // …ogni nuovo ordine ha il 20% di essere un cliente speciale…
     lateWindow: 5 * 60, // …che diventa il 60% negli ultimi 5 minuti della giornata

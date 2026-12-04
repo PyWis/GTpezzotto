@@ -717,6 +717,45 @@ test('special customers: 80 s from pickup, next order 30 s after, unique dialogu
   assert.equal(copy.vipDay, career.vipDay);
 });
 
+test('special customers: Lucia only once, and only until day 4 (her delivery is part of her story)', () => {
+  const { career } = makeCareer({ rng: lucky, vips: VIPS });
+  career.time = 4 * DAY; // giorno 5: ormai Lucia chiama per le Margherite del pontile
+  career.update(0, far);
+  assert.notEqual(career.nextVip().name, 'Lucia');
+  career.time = DAY; // giorno 2
+  career.update(0, far);
+  assert.equal(career.nextVip().name, 'Lucia');
+  career.vipVisits.set('Lucia', 1);
+  for (let i = 0; i < 50; i++) assert.notEqual(career.nextVip().name, 'Lucia', 'Lucia non torna più');
+});
+
+test('special customers: the new ones call only once Gennaro has opened his own pizzeria', () => {
+  const shopVips = [
+    ...VIPS,
+    ...['Rosaria', 'Totonno', 'Raffaele'].map((name, i) => ({
+      name,
+      afterShop: true,
+      address: { x: 20000 + i * 700, y: 100, label: name },
+    })),
+  ];
+  const { career } = makeCareer({ rng: seeded(3), vips: shopVips });
+  career.vipVisits.set('Lucia', 1);
+  for (let i = 0; i < 100; i++) assert.ok(!career.nextVip().afterShop, 'senza pizzeria non chiamano');
+  career.wallet = 5000;
+  assert.ok(career.buyShop('full'));
+  assert.ok(!career.nextVip().afterShop, 'comprata ma non ancora aperta');
+  assert.ok(career.openOwnShop([50000, 9000]));
+  for (const v of VIPS) career.vipVisits.set(v.name, 1); // gli altri li conosce già
+  const met = new Set();
+  for (let i = 0; i < 3; i++) {
+    const v = career.nextVip();
+    assert.ok(v.afterShop, 'prima quelli nuovi');
+    met.add(v.name);
+    career.vipVisits.set(v.name, 1);
+  }
+  assert.deepEqual([...met].sort(), ['Raffaele', 'Rosaria', 'Totonno']);
+});
+
 test('special customers: missed in 80 s', () => {
   const { career } = makeCareer({ rng: () => 0.99, vips: VIPS });
   career.time = 2 * DAY - 100;
