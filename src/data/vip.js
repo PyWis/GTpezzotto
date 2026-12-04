@@ -5,7 +5,7 @@
 //
 // La prima è sempre Lucia, la ragazza della Vespa: è una sola consegna, che fa parte della sua storia
 // (vedi game/story.js), e dopo non chiama più. `afterShop`: chiamano solo quando Gennaro ha aperto la
-// sua pizzeria.
+// sua pizzeria. `ring`: Maestro Saverio, l'orefice, che chiama una volta sola e offre l'anello.
 
 export const VIP_COLOR = '#ff6fd8';
 
@@ -306,4 +306,44 @@ export const VIP_CUSTOMERS = [
       ['c', "E allora 'a prossima vota t'aspetto a Ischia. Sette pizze, comme sempe."],
     ],
   },
+  {
+    name: 'Saverio',
+    place: 'Borgo Orefici',
+    at: [224.5, 77.5],
+    afterShop: true,
+    ring: true,
+    look: { shirt: '#2c2c34', trousers: '#2c2c34', hair: '#e6e2da', skin: '#e0b48e' },
+    call: "Gennà, 'a bottega 'e l'oro!",
+    first: [
+      [
+        'c',
+        "Gennà, so' Maestro Saverio: faccio l'orefice a Borgo Orefici da cinquant'anne. Sette pizze pe' 'a bottega.",
+      ],
+      ['g', "Maestro, 'e pizze so' ccà, cocente."],
+      ['c', "M'hanno ditto ca tiene na guagliona fora d'a pizzeria. E ca tutta Napule te dice 'e t'a spusà."],
+      ['g', "Eh... tutta Napule, sì. Ma ce vo' n'anello."],
+      ['c', "E io tengo l'anello d'a principessa. Steva int' 'a cascia d'o Palazzo Reale... nun me spià comme."],
+      ['c', "Pe' te, cinquemila euro. Nu centesimo 'e cchiù e fosse nu furto, nu centesimo 'e meno e fosse nu regalo."],
+    ],
+  },
+];
+
+/** What a special customer may add, one time in four, once only special customers call: «spusate!» */
+export const MARRY_LINES = [
+  [
+    ['c', "Gennà, e chella bella guagliona fora d'a pizzeria? Quanno t'a spuse?"],
+    ['g', 'Ce sto penzanno, ce sto penzanno...'],
+  ],
+  [
+    ['c', 'Nu guaglione bravo comme a te ha da tené na mugliera. Spusate, Gennà!'],
+    ['g', "Primma ce vo' l'anello!"],
+  ],
+  [
+    ['c', "'A pizzeria va, 'e clienti ce stanno... Gennà, e 'o matrimonio?"],
+    ['g', "Ma pecché tutta Napule me dice 'a stessa cosa?"],
+  ],
+  [
+    ['c', "Lucia è na guagliona d'oro. Si nun t'a spuse tu, t'a spusa n'ato!"],
+    ['g', "Nun sia maje! Mo' me movo."],
+  ],
 ];

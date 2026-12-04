@@ -72,6 +72,15 @@ Sei **Gennaro**, disoccupato. Fatti assumere da una pizzeria, consegna le pizze 
 - **???**: c'è una missione segreta. Si sa solo che arriva una volta sola, che c'entra lo stadio e che dal giorno 8 per
   strada se ne parla. Chi la porta a termine si toglie la maglia rossa e indossa quella **azzurra**: da quel momento ogni
   calciatore gli lascia **10 €** in più, **per sempre** (il vantaggio resta anche iniziando una nuova partita).
+- **I clienti leggendari** (una volta sola per partita, una pizza sola, nessuna mancia, il prezzo lo fanno loro; se
+  la pizza non arriva nessuno ti licenzia):
+  - **Giorno 15 · la Sirena Partenope**: è il **primo ordine** della giornata (da disoccupato chiama dopo un minuto, e la
+    pizza si ritira nella pizzeria più vicina). Vuole una **Marinara** in punta al molo del **Porticciolo di
+    Mergellina**, e aspetta nel mare. La paga **27 €**, «uno pe' ogni seculo».
+  - **Giorno 20 · Virgilio**: chiama dopo la **6ª consegna** della giornata. Vuole una **Diavola** al **Parco
+    Vergiliano**, fra Mergellina e il Vomero, e la paga **666 €**. Si lamenta che Dante non gli ha mai pagato i diritti
+    d'autore per la Divina Commedia.
+  - Hai **4 minuti**. Nel resoconto di fine giornata compaiono come «Clienti leggendari».
 
 ### La storia di Lucia
 
@@ -93,6 +102,17 @@ Sei **Gennaro**, disoccupato. Fatti assumere da una pizzeria, consegna le pizze 
   18 giorni**). Se accetta, il tempo si ferma e Gennaro va dove vuole e preme **E** per aprire la sua pizzeria (lontano
   dalle altre). Lucia sta fuori dal locale mentre lui consegna. Nella pizzeria sua non c'è paga fissa: Gennaro tiene
   il **50%** di ogni consegna (più le mance), non può essere licenziato, e le spese per vivere salgono a **150-300 €**.
+- **Dal giorno 20**, con la pizzeria aperta da almeno **3 giorni**: quando Gennaro passa dal locale, Lucia gli chiede
+  se pensa al **matrimonio**.
+- **Dal giorno 24**, con la pizzeria aperta da almeno **5 giorni**: gli ordini arrivano **solo dai clienti speciali**
+  (tutti, non più uno al giorno), e a ogni consegna c'è il **25%** che il cliente gli dica di sposarsi.
+- **Dal giorno 28**, con la pizzeria aperta da almeno **7 giorni**: chiama **Maestro Saverio**, orefice a **Borgo
+  Orefici** (una volta sola). Dopo le pizze gli mostra l'**anello della principessa**: **5000 €**. Se Gennaro non li
+  ha, può tornare alla bottega quando vuole (è segnata sulla mappa) e Saverio glielo offre di nuovo.
+- Comprato l'anello **il tempo si ferma**: Lucia lo aspetta **sopra Castel dell'Ovo**. Gennaro lascia la Vespa ed entra
+  a piedi dalla porta del castello. In cima li sposa **Virgilio**, con la **Sirena Partenope** che guarda dal mare:
+  «pe' l'autorità d'a Commedia... ca Dante nun m'ha maje pagato... ve dichiaro marito e mugliera!». Da quel momento
+  nessun cliente gli dice più di sposarsi.
 
 Le rate e la licenza si pagano ogni sera e compaiono nel resoconto di fine giornata.
 
@@ -145,7 +165,7 @@ npm test
 ```
 
 I test (`tests/career.test.js`, `tests/story.test.js`) verificano le regole: assunzioni segrete, lo stage, la Vespa
-truccata e le rate, la pizzeria di Gennaro, la storia di Lucia, riassunzione dopo 10 giorni, ordini e ordini anticipati, mance per singola consegna, paga, licenziamenti, consegne extra, il calciatore e il suo bonus, i clienti speciali, l'officina, la riparazione, la missione segreta, il salvataggio, spese giornaliere e game over.
+truccata e le rate, la pizzeria di Gennaro, la storia di Lucia e il matrimonio, la Sirena e Virgilio, riassunzione dopo 10 giorni, ordini e ordini anticipati, mance per singola consegna, paga, licenziamenti, consegne extra, il calciatore e il suo bonus, i clienti speciali, l'officina, la riparazione, la missione segreta, il salvataggio, spese giornaliere e game over.
 
 ## La città
 
@@ -163,13 +183,14 @@ src/
   main.js              ciclo di gioco: input → simulazione → rendering
   core/                matematica, colori, formattazione, tempo
   data/                dati puri: geografia di Napoli (city.js), persone, clienti speciali (vip.js), menù e
-                       regole delle pizzerie
+                       regole delle pizzerie, clienti leggendari (myths.js)
   world/               costruzione della mappa a tile, collisioni, alberi; roadnet.js: incroci, uscite dalla città e
                        parcheggi per il traffico
   entities/            Gennaro, Vespe, pedoni, traffico, funicolari e metro
   game/
     career.js          regole del lavoro (logica pura, testata)
-    story.js           la storia di Lucia: quando passa, telefonata, pontile, castello, pizzeria propria
+    story.js           la storia di Lucia: quando passa, telefonata, pontile, castello, pizzeria propria,
+                       matrimonio
     addresses.js       indirizzi casuali dei clienti
     save.js            salvataggio nel browser (localStorage)
     job.js             collega la carriera al gioco: pizzerie, notifiche, dialoghi

@@ -10,7 +10,20 @@ const CASTLE = { meet: [7000, 9000], door: [7100, 9100] };
 const far = { x: -1e6, y: -1e6, speed: 0, onFoot: false };
 const at = ([x, y], onFoot = false) => ({ x, y, speed: 0, onFoot });
 
-function makeStory() {
+const JEWELLER = {
+  name: 'Saverio',
+  ring: true,
+  afterShop: true,
+  address: { x: 30000, y: 500, label: 'Borgo Orefici' },
+};
+const SHOP_VIPS = [
+  { name: 'Lucia', address: { x: 9000, y: 100, label: 'Esedra' } },
+  { name: 'Gaetano', address: { x: 9700, y: 100, label: 'Maschio Angioino' } },
+  { name: 'Rosaria', afterShop: true, address: { x: 10400, y: 100, label: 'Floridiana' } },
+  JEWELLER,
+];
+
+function makeStory({ vips = [] } = {}) {
   const pizzerias = PIZZERIAS.map((p, i) => ({ ...p, pos: [i * 1000, 0] }));
   let n = 0;
   const events = [];
@@ -20,10 +33,11 @@ function makeStory() {
     surnames: SURNAMES,
     rules: { ...RULES, stage: null, livingCost: [0, 0] },
     findAddress: () => ({ x: 5000 + 500 * n++, y: 3000, label: 'Via Test' }),
+    vips,
     rng: () => 0.5,
     onEvent: (e) => events.push(e),
   });
-  const story = new Story({ career, pier: PIER, castle: CASTLE, onEvent: (e) => events.push(e) });
+  const story = new Story({ career, pier: PIER, castle: CASTLE, jeweller: JEWELLER, onEvent: (e) => events.push(e) });
   const tick = (seconds, where = far) => {
     for (let t = 0; t < seconds; t++) {
       career.update(1, where);
@@ -155,4 +169,121 @@ test('salvataggio della storia; un salvataggio vecchio salta la storia se il gio
   old.career.time = 6 * DAY;
   old.story.restore(null);
   assert.equal(old.story.phase, Phase.OVER);
+});
+
+/** Gennaro with his own pizzeria, opened on `openDay`, now at the start of `day`. */
+function owner(day, openDay, opts) {
+  const made = makeStory(opts);
+  const { career, story } = made;
+  story.phase = Phase.OWNER;
+  career.wallet = 1e6;
+  career.time = (openDay - 1) * DAY;
+  career.vipVisits.set('Lucia', 1);
+  assert.ok(career.buyShop('full'));
+  assert.ok(career.openOwnShop([60000, 9000]));
+  career.time = (day - 1) * DAY;
+  return made;
+}
+
+test('giorno 20, pizzeria aperta da 3 giorni: Lucia chiede del matrimonio (una volta, vicino al locale)', () => {
+  {
+    const { story, events, tick } = owner(20, 18);
+    tick(1, at([60000, 9000]));
+    assert.equal(ofType(events, 'marriageAsk').length, 0, 'aperta da 2 giorni soltanto');
+    assert.equal(story.marriageAsked, false);
+  }
+  const { career, story, events, tick } = owner(19, 17);
+  tick(1, at([60000, 9000]));
+  assert.equal(ofType(events, 'marriageAsk').length, 0, 'non prima del giorno 20');
+  career.time = 19 * DAY;
+  tick(1, far);
+  assert.equal(ofType(events, 'marriageAsk').length, 0, 'solo vicino alla pizzeria');
+  tick(3, at([60000, 9000]));
+  assert.equal(ofType(events, 'marriageAsk').length, 1);
+  const copy = makeStory();
+  copy.story.restore(JSON.parse(JSON.stringify(story.serialize())));
+  assert.ok(copy.story.marriageAsked);
+});
+
+test('giorno 24, pizzeria aperta da 5 giorni: solo clienti speciali, uno su 4 dice di sposarsi', () => {
+  const { career } = owner(24, 19, { vips: SHOP_VIPS });
+  assert.ok(career.vipOnly);
+  career.rng = () => 0.1; // < 25%: «spusate!»
+  for (let i = 0; i < 6; i++) {
+    career.job.nextOrderAt = career.time;
+    career.update(0, far);
+    const order = career.orders.at(-1);
+    assert.equal(order.kind, 'vip');
+    assert.notEqual(order.vip, 'Lucia');
+    assert.notEqual(order.vip, 'Saverio', "l'orefice non prima del giorno 28");
+    career.update(0, at(order.pizzeria.pos));
+    career.update(0, at([order.stops[0].address.x, order.stops[0].address.y]));
+    assert.equal(order.stops[0].marry, true);
+  }
+  career.rng = () => 0.9;
+  career.job.nextOrderAt = career.time;
+  career.update(0, far);
+  const order = career.orders.at(-1);
+  career.update(0, at(order.pizzeria.pos));
+  career.update(0, at([order.stops[0].address.x, order.stops[0].address.y]));
+  assert.equal(order.stops[0].marry, false);
+  // Un giorno prima, o aperta da troppo poco: ordini normali.
+  assert.equal(owner(23, 10).career.vipOnly, false);
+  assert.equal(owner(24, 20).career.vipOnly, false);
+});
+
+test("giorno 28, aperta da 7 giorni: Maestro Saverio, l'anello da 5000€, le nozze sopra Castel dell'Ovo", () => {
+  const { career, story, events, tick } = owner(28, 21, { vips: SHOP_VIPS });
+  career.rng = () => 0.99;
+  career.job.nextOrderAt = career.time;
+  career.update(0, far);
+  const order = career.orders.at(-1);
+  assert.equal(order.vip, 'Saverio', 'arriva subito, prima degli altri');
+  career.update(0, at(order.pizzeria.pos));
+  career.update(0, at([JEWELLER.address.x, JEWELLER.address.y]));
+  story.update(at([JEWELLER.address.x, JEWELLER.address.y]));
+  assert.equal(story.phase, Phase.RING_OFFER);
+  assert.equal(ofType(events, 'ringOffer').length, 0, "l'offerta la fa a fine chiacchierata");
+  for (let i = 0; i < 20; i++) assert.notEqual(career.nextVip().name, 'Saverio', 'una volta sola');
+  // Torna a Borgo Orefici: l'offerta si ripete.
+  story.update(far);
+  story.update(at([JEWELLER.address.x, JEWELLER.address.y]));
+  assert.equal(ofType(events, 'ringOffer').length, 1);
+  career.wallet = 4999;
+  assert.equal(story.buyRing(), false);
+  career.wallet = 5000;
+  assert.ok(story.buyRing());
+  assert.equal(career.wallet, 0);
+  assert.equal(story.phase, Phase.WEDDING);
+  assert.equal(ofType(events, 'weddingCall').length, 1);
+  const t = career.time;
+  tick(100, far);
+  assert.equal(career.time, t, 'il tempo è fermo finché non sale da Lucia');
+  tick(1, at(CASTLE.door, false));
+  assert.equal(story.phase, Phase.WEDDING, 'in Vespa non si entra');
+  tick(1, at(CASTLE.door, true));
+  assert.equal(story.phase, Phase.WEDDING_TOP);
+  story.finishWedding();
+  assert.equal(story.phase, Phase.MARRIED);
+  assert.ok(career.married);
+  assert.equal(ofType(events, 'married').length, 1);
+  tick(2, far);
+  assert.ok(career.time > t);
+  // Da sposato nessuno gli dice più di sposarsi.
+  career.rng = () => 0.1;
+  career.job.nextOrderAt = career.time;
+  career.update(0, far);
+  const next = career.orders.at(-1);
+  career.update(0, at(next.pizzeria.pos));
+  career.update(0, at([next.stops[0].address.x, next.stops[0].address.y]));
+  assert.ok(!next.stops[0].marry);
+});
+
+test('pizzeria aperta in un salvataggio vecchio: i giorni si contano da quando si ricarica', () => {
+  const { career } = owner(30, 14);
+  const data = JSON.parse(JSON.stringify(career.serialize()));
+  delete data.shopOpenedDay;
+  const copy = makeStory().career;
+  copy.restore(data);
+  assert.equal(copy.shopDays, 0);
 });

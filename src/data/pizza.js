@@ -107,6 +107,17 @@ export const RULES = Object.freeze({
     livingCost: [150, 300], // da padrone si spende di più
     minDistance: 12 * TILE, // px dalle altre pizzerie
   },
+  wedding: {
+    ask: { day: 20, shopDays: 3 }, // Lucia chiede a Gennaro se pensa al matrimonio
+    vipOnly: { day: 24, shopDays: 5, marryChance: 0.25 }, // solo clienti speciali; uno su 4 dice «spusate!»
+    ring: { day: 28, shopDays: 7, cost: 5000 }, // Maestro Saverio e l'anello della principessa
+  },
+  myths: {
+    // Il primo ordine del giorno 15 (da disoccupato chiama dopo un minuto): una Marinara pagata 27 €.
+    sirena: { day: 15, name: 'Sirena Partenope', pizza: 'Marinara', pay: 27, time: 4 * 60, callAfter: 60 },
+    // Il giorno 20, dopo la 6ª consegna: una Diavola pagata 666 €.
+    virgilio: { day: 20, name: 'Virgilio', pizza: 'Diavola', pay: 666, time: 4 * 60, afterDeliveries: 6 },
+  },
   story: {
     visits: { 3: 2, 4: 3, 6: 1, 7: 1 }, // quante volte Lucia saluta Gennaro, per giorno
     callDay: 5, // il giorno della telefonata…

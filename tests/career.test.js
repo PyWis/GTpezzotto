@@ -13,7 +13,7 @@ function seeded(seed) {
   };
 }
 
-function makeCareer({ rng = seeded(1), rules = {}, addressCalls = [], blessed = false, vips = [] } = {}) {
+function makeCareer({ rng = seeded(1), rules = {}, addressCalls = [], blessed = false, vips = [], myths = {} } = {}) {
   const pizzerias = PIZZERIAS.map((p, i) => ({ ...p, pos: [i * 1000, 0] }));
   let n = 0;
   const findAddress = (r, avoid, options) => {
@@ -29,6 +29,7 @@ function makeCareer({ rng = seeded(1), rules = {}, addressCalls = [], blessed = 
     findAddress,
     stadium: STADIUM,
     vips,
+    myths,
     blessed,
     rng,
     onEvent: (e) => events.push(e),
@@ -900,4 +901,97 @@ test('stage: si fa una volta sola per partita e sopravvive al salvataggio', () =
   delete old.stageLeft;
   copy.restore(old);
   assert.equal(copy.stageLeft, 0);
+});
+
+// ------------------------------------------------------------------ la Sirena e Virgilio
+const MYTHS = {
+  sirena: { x: 40000, y: 9000, label: 'Porticciolo di Mergellina' },
+  virgilio: { x: 41000, y: 8000, label: 'Parco Vergiliano' },
+};
+
+test('giorno 15: il primo ordine è della Sirena Partenope, una Marinara pagata 27 € tondi', () => {
+  const { career, events } = makeCareer({ rng: () => 0.99, vips: VIPS, myths: MYTHS });
+  career.time = 14 * DAY;
+  career.wallet = 1e6;
+  career.update(0, far);
+  const shop = hire(career);
+  career.update(0, far);
+  const order = career.orders[0];
+  assert.equal(order.kind, 'myth');
+  assert.equal(order.myth, 'sirena');
+  assert.equal(order.pizzeria, shop);
+  assert.deepEqual(order.stops[0].address, MYTHS.sirena);
+  assert.deepEqual(
+    order.stops[0].pizzas.map((p) => p.nome),
+    ['Marinara'],
+  );
+  assert.equal(career.dayOrders, 1, 'conta come primo ordine della giornata');
+  const before = career.wallet;
+  career.update(1, at(shop.pos));
+  career.update(1, at([MYTHS.sirena.x, MYTHS.sirena.y]));
+  assert.equal(order.state, 'done');
+  assert.equal(order.pay.total, 27);
+  assert.equal(career.wallet, before + 27);
+  assert.equal(career.ledger.pay.special, 27);
+  // Una volta sola: il prossimo ordine è normale.
+  career.job.nextOrderAt = career.time;
+  career.update(0, far);
+  assert.equal(career.orders.at(-1).kind, 'regular');
+  assert.equal(ofType(events, 'orderCreated').filter((e) => e.order.kind === 'myth').length, 1);
+});
+
+test('giorno 15 da disoccupato: la Sirena chiama dopo un minuto, la pizza dalla pizzeria più vicina', () => {
+  const { career } = makeCareer({ myths: MYTHS });
+  career.time = 14 * DAY;
+  career.wallet = 1e6;
+  wait(career, RULES.myths.sirena.callAfter - 1, at([2010, 0]));
+  assert.equal(career.orders.length, 0);
+  wait(career, 2, at([2010, 0]));
+  const order = career.orders[0];
+  assert.equal(order.myth, 'sirena');
+  assert.equal(order.pizzeria, career.pizzerias[2]);
+  // Persa: nessuno si arrabbia, niente soldi.
+  wait(career, RULES.myths.sirena.time + 1);
+  assert.equal(order.state, 'failed');
+  assert.equal(order.pay.total, 0);
+  assert.equal(career.status, 'unemployed');
+});
+
+test('giorno 20: dopo 6 consegne chiama Virgilio, una Diavola pagata 666 €', () => {
+  const { career, events } = makeCareer({
+    rng: () => 0.99,
+    vips: VIPS,
+    myths: MYTHS,
+    rules: { firingChancePerPizza: 0 },
+  });
+  career.time = 19 * DAY;
+  career.wallet = 1e6;
+  career.update(0, far);
+  const shop = hire(career);
+  const mythCount = () => ofType(events, 'orderCreated').filter((e) => e.order.kind === 'myth').length;
+  while (career.dayDeliveries < 6) {
+    career.job.nextOrderAt = career.time;
+    career.update(0, at(shop.pos));
+    for (const o of career.activeOrders.filter((o) => o.kind === 'regular'))
+      for (const stop of o.stops) {
+        if (career.dayDeliveries >= 5) assert.equal(mythCount(), 0, 'non prima della 6ª consegna');
+        career.update(0, at([stop.address.x, stop.address.y]));
+      }
+  }
+  career.update(0, far);
+  assert.equal(mythCount(), 1);
+  const order = career.orders.find((o) => o.kind === 'myth');
+  assert.equal(order.myth, 'virgilio');
+  assert.deepEqual(
+    order.stops[0].pizzas.map((p) => p.nome),
+    ['Diavola'],
+  );
+  career.update(1, at(shop.pos));
+  career.update(1, at([MYTHS.virgilio.x, MYTHS.virgilio.y]));
+  assert.equal(order.pay.total, 666);
+  // Salvato e ricaricato: non richiama.
+  const copy = makeCareer({ myths: MYTHS }).career;
+  copy.restore(JSON.parse(JSON.stringify(career.serialize())));
+  assert.ok(copy.mythsDone.has('virgilio'));
+  assert.equal(copy.mythDue('virgilio'), false);
 });

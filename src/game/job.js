@@ -6,7 +6,8 @@ import { clock, euro, plural } from '../core/format.js';
 import { pick } from '../core/math.js';
 import { at, districtAt, STADIUM_GATE, TILE } from '../data/city.js';
 import { GARAGE, MECHANIC_LINES, MENU, PIZZERIAS, REPAIR_SHOP, RULES, SURNAMES } from '../data/pizza.js';
-import { LUCIA_LOOK, VIP_COLOR, VIP_CUSTOMERS } from '../data/vip.js';
+import { LUCIA_LOOK, MARRY_LINES, VIP_COLOR, VIP_CUSTOMERS } from '../data/vip.js';
+import { MYTH_COLOR, MYTHS } from '../data/myths.js';
 import { snapToWalkable } from '../world/map.js';
 import { sfx } from '../audio.js';
 import { html, queueDialog, raw, showDialog } from '../ui/dialog.js';
@@ -28,13 +29,15 @@ export const FOOTBALLER_COLOR = '#5ec8ff';
 export const SIDE_COLOR = '#ff9f40';
 export const LUCIA_COLOR = LUCIA_LOOK.shirt;
 export const LEGEND_COLOR = '#ffe14d';
-export { VIP_COLOR };
+export { VIP_COLOR, MYTH_COLOR, MYTHS };
+export const RING_COLOR = '#e8c25a';
 const KIND_COLOR = {
   [OrderKind.VIP]: VIP_COLOR,
   [OrderKind.FOOTBALLER]: FOOTBALLER_COLOR,
   [OrderKind.SIDE]: SIDE_COLOR,
   [OrderKind.LEGEND]: LEGEND_COLOR,
   [OrderKind.STORY]: LUCIA_COLOR,
+  [OrderKind.MYTH]: MYTH_COLOR,
 };
 /** Colour of a customer's beacon, by kind of order. */
 export const stopColor = (order) => KIND_COLOR[order.kind] ?? STOP_COLOR;
@@ -55,6 +58,7 @@ const VIPS = VIP_CUSTOMERS.map((c) => {
   return {
     name: c.name,
     afterShop: !!c.afterShop,
+    ring: !!c.ring,
     address: {
       x,
       y,
@@ -65,6 +69,17 @@ const VIPS = VIP_CUSTOMERS.map((c) => {
   };
 });
 const vipData = (name) => VIP_CUSTOMERS.find((c) => c.name === name);
+/** Maestro Saverio, the jeweller of Borgo Orefici. */
+const JEWELLER = VIPS.find((v) => v.ring);
+export const jewellerSpot = () => JEWELLER?.address ?? null;
+
+/** Where the Sirena and Virgilio wait for their pizza. */
+const MYTH_PLACES = Object.fromEntries(
+  Object.entries(MYTHS).map(([id, m]) => {
+    const [x, y] = snapToWalkable(...at(...m.at));
+    return [id, { x, y, street: m.place, label: m.place, district: m.district }];
+  }),
+);
 
 /** Il Pontile Nord, dove Lucia aspetta le 2 Margherite. */
 const [pierX, pierY] = snapToWalkable(...at(6.5, 104));
@@ -84,11 +99,12 @@ export const career = new Career({
   findAddress,
   stadium: STADIUM_PITCH,
   vips: VIPS,
+  myths: MYTH_PLACES,
   blessed: readBlessing(),
   onEvent: handleEvent,
 });
 
-export const story = new Story({ career, pier: PIER, castle: CASTLE, onEvent: handleStory });
+export const story = new Story({ career, pier: PIER, castle: CASTLE, jeweller: JEWELLER, onEvent: handleStory });
 export { Phase };
 
 // ---------------------------------------------------------------------------
@@ -161,6 +177,12 @@ export function vipOrder() {
   return order ? { order, customer: vipData(order.vip) } : null;
 }
 
+/** The legendary customers whose pizza is on its way: [{ order, id, myth }]. */
+export const mythOrders = () =>
+  career.activeOrders
+    .filter((o) => o.kind === OrderKind.MYTH)
+    .map((order) => ({ order, id: order.myth, myth: MYTHS[order.myth] }));
+
 /** The footballer waiting in the street for his pizza (null if none). */
 export const footballerOrder = () => career.activeOrders.find((o) => o.kind === OrderKind.FOOTBALLER) ?? null;
 
@@ -201,7 +223,8 @@ export function currentObjective(player) {
   if (!pendingStops().length)
     for (const p of PIZZERIAS.filter(extraWanted)) targets.push({ x: p.pos[0], y: p.pos[1], color: SIDE_COLOR });
   if (story.phase === Phase.CASTLE) targets.push({ x: CASTLE.meet[0], y: CASTLE.meet[1], color: LUCIA_COLOR });
-  if (story.phase === Phase.CLIMB) targets.push({ x: CASTLE.door[0], y: CASTLE.door[1], color: LUCIA_COLOR });
+  if (story.phase === Phase.CLIMB || story.phase === Phase.WEDDING)
+    targets.push({ x: CASTLE.door[0], y: CASTLE.door[1], color: LUCIA_COLOR });
   if (career.status === 'unemployed' && !story.frozen)
     for (const p of PIZZERIAS.filter(worthAsking)) targets.push({ x: p.pos[0], y: p.pos[1], color: '#ffd23f' });
   let best = null;
@@ -235,6 +258,25 @@ export function jobMarkers(t) {
   });
   for (const g of [GARAGE, REPAIR_SHOP])
     markers.push({ kind: 'garage', x: g.pos[0], y: g.pos[1], color: g.color, label: g.name });
+  // L'anello aspetta a Borgo Orefici.
+  if (story.phase === Phase.RING_OFFER && JEWELLER)
+    markers.push({
+      kind: 'garage',
+      x: JEWELLER.address.x,
+      y: JEWELLER.address.y,
+      color: RING_COLOR,
+      label: 'Maestro Saverio · anello',
+      pulse: t,
+    });
+  if (story.phase === Phase.WEDDING)
+    markers.push({
+      kind: 'garage',
+      x: CASTLE.door[0],
+      y: CASTLE.door[1],
+      color: LUCIA_COLOR,
+      label: 'Lucia',
+      pulse: t,
+    });
   for (const { order, stop } of pendingStops())
     markers.push({
       kind: 'stop',
@@ -530,6 +572,7 @@ function dayReport({ ledger, earned, living, charges, wallet, daysInRed }) {
         ${raw(row(`Fisso (${paid} × ${euro(RULES.basePay)})`, euro(pay.base)))}
         ${raw(row(`Percentuale ${RULES.commission * 100}%`, euro(pay.commission)))} ${raw(row('Mance', euro(pay.tips)))}
         ${raw(pay.bonus ? row('Bonus (extra e calciatore)', euro(pay.bonus)) : '')}
+        ${raw(pay.special ? row('Clienti leggendari', euro(pay.special)) : '')}
         ${raw(row('Guadagno della giornata', euro(earned), 'total'))} ${raw(row('Spese per vivere', euro(-living)))}
         ${raw((charges ?? []).map((c) => row(c.label, euro(-c.amount))).join(''))}
         ${raw(row('Nel portafoglio', euro(wallet), 'total'))}
@@ -559,12 +602,14 @@ function leftJobDialog({ type, pizzeria, rehireDay }) {
 function vipChat(name, stop) {
   const c = vipData(name);
   if (!c) return;
+  const lines = stop.visit > 1 && c.again ? c.again : c.first;
   talkHandler({
     kind: 'vip',
     name,
     customer: c,
     address: stop.address,
-    lines: stop.visit > 1 && c.again ? c.again : c.first,
+    lines: stop.marry ? [...lines, ...pick(MARRY_LINES)] : lines,
+    onEnd: c.ring ? ringOffer : null, // Maestro Saverio, finite le chiacchiere, mostra l'anello
   });
   if (stop.tip) toast(`${name} ti lascia una mancia di ${euro(stop.tip)}`, VIP_COLOR, 4);
 }
@@ -617,7 +662,60 @@ function handleStory(e) {
       sfx.coins();
       showBanner('Fidanzati!', 5);
       break;
+    case 'marriageAsk':
+      talkHandler({ kind: 'marriageAsk' });
+      break;
+    case 'ringOffer':
+      ringOffer();
+      break;
+    case 'weddingCall':
+      sfx.newOrder();
+      showBanner('Il tempo si è fermato', 4);
+      queueDialog({
+        title: 'UN MESSAGGIO',
+        color: LUCIA_COLOR,
+        body: html`<p>«Gennà, t'aspetto ncoppa Castel dell'Ovo. Viene a pere, e porta chello ca saje tu. — Lucia»</p>
+          <p class="small">
+            Il giorno non va avanti finché non sali da lei: lascia la Vespa ed entra dalla porta del castello.
+          </p>`,
+        buttons: [{ label: 'Arrivo!', cancel: true, badge: '↵' }],
+      });
+      break;
+    case 'weddingTop':
+      talkHandler({ kind: 'weddingTop', done: () => story.finishWedding() });
+      break;
+    case 'married':
+      sfx.coins();
+      showBanner('Sposi!', 6);
+      toast("Gennaro e Lucia sono marito e moglie. Evviva 'e spuse!", LUCIA_COLOR, 7);
+      break;
   }
+}
+
+/** Maestro Saverio shows the princess's ring: 5000 €. Not now? He'll show it again in Borgo Orefici. */
+export function ringOffer() {
+  if (story.phase !== Phase.RING_OFFER) return;
+  const { cost } = RULES.wedding.ring;
+  showDialog({
+    title: 'MAESTRO SAVERIO · BORGO OREFICI',
+    color: RING_COLOR,
+    body: html`<p>
+        «Guarda ccà, Gennà: l'anello d'a principessa. Oro 'e Napule e na preta ca pare 'o mare 'e Pusilleco.
+        ${euro(cost)}, e Lucia è 'a toja.»
+      </p>
+      <p class="small">
+        Hai ${euro(career.wallet)}. Comprato l'anello il tempo si ferma: Lucia ti aspetta sopra Castel dell'Ovo. Se non
+        ora, torna a Borgo Orefici quando vuoi.
+      </p>`,
+    buttons: [
+      {
+        label: `Compro l'anello (${euro(cost)})`,
+        disabled: career.wallet < cost,
+        run: () => story.buyRing() && sfx.coins(),
+      },
+      { label: "Nun tengo 'e sorde", cancel: true },
+    ],
+  });
 }
 
 function handleEvent(e) {
@@ -653,6 +751,19 @@ function handleEvent(e) {
             <p class="small">
               Ritira la pizza ${where} e portala al centrocampo dello Stadio Maradona: i cancelli dal lato di Piazzale
               Tecchio sono aperti. Hai ${clock(RULES.legend.time)}.
+            </p>`,
+          buttons: [{ label: 'Jamme!', cancel: true, badge: '↵' }],
+        });
+      } else if (o.kind === OrderKind.MYTH) {
+        const m = MYTHS[o.myth];
+        showBanner(m.name, 4);
+        const where = o.pizzeria === career.job?.pizzeria ? 'in pizzeria' : `da ${o.pizzeria.name}`;
+        queueDialog({
+          title: 'DRIIIN! UNA TELEFONATA',
+          color: MYTH_COLOR,
+          body: html`<p>${m.phone}</p>
+            <p class="small">
+              ${m.hint} Ritirala ${where}: hai ${clock(o.deadline - career.time)}, paga ${euro(o.fixedPay)}.
             </p>`,
           buttons: [{ label: 'Jamme!', cancel: true, badge: '↵' }],
         });
@@ -704,6 +815,9 @@ function handleEvent(e) {
       sfx.fired();
       talkHandler({ kind: 'storyFired', pizzeria: e.pizzeria });
       toast(`Licenziato da ${e.pizzeria.name}: non ti riprende prima del giorno ${e.rehireDay}`, '#ff5b4b', 6);
+      break;
+    case 'ringBought':
+      showBanner("L'anello della principessa", 4);
       break;
     case 'shopOpened':
       sfx.coins();
@@ -772,6 +886,11 @@ function handleEvent(e) {
         vipChat(e.order.vip, stop);
         break;
       }
+      if (e.order.kind === OrderKind.MYTH) {
+        const m = MYTHS[e.order.myth];
+        talkHandler({ kind: 'myth', id: e.order.myth, address: stop.address, lines: m.lines });
+        break;
+      }
       if (e.order.kind === OrderKind.LEGEND) {
         sfx.coins();
         showBanner('Il Dio del Calcio', 4);
@@ -788,6 +907,15 @@ function handleEvent(e) {
           sfx.failed();
           toast("Al centrocampo non c'è più nessuno. Chissà chi era...", '#ff5b4b', 5);
         } else toast(`Richiesta speciale completata: +${euro(e.pay.total)}`, LEGEND_COLOR, 4);
+      } else if (e.order.kind === OrderKind.MYTH) {
+        const m = MYTHS[e.order.myth];
+        if (e.missed) {
+          sfx.failed();
+          toast(`${m.name} non ha aspettato: chissà se richiamerà mai...`, '#ff5b4b', 5);
+        } else {
+          sfx.coins();
+          toast(`${m.name} ti paga ${euro(e.pay.total)}!`, MYTH_COLOR, 5);
+        }
       } else if (e.order.kind === OrderKind.VIP) {
         if (e.missed) {
           sfx.failed();

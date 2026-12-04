@@ -47,6 +47,8 @@ import {
   LEGEND_COLOR,
   legendOrder,
   mechanicLine,
+  MYTHS,
+  mythOrders,
   nearestPizzeria,
   nearGarage,
   nearRepairShop,
@@ -340,6 +342,7 @@ function update(dt) {
   holdPlayer(); // anche dopo gli urti con le auto
   updateFootballer(dt);
   updateVip(dt);
+  updateMyths(dt);
   updateMechanics(dt);
   updatePizzaiolo(dt);
   updateLucia(dt);
@@ -454,6 +457,12 @@ function hintText() {
         : 'Scendi dalla Vespa (E): sul castello si sale a piedi';
     case Phase.PLACING:
       return 'Il tempo è fermo: scegli dove aprire la tua pizzeria e premi E';
+    case Phase.WEDDING:
+      return player.mode === 'foot'
+        ? "Il tempo è fermo: entra a piedi in Castel dell'Ovo, Lucia t'aspetta lassù"
+        : "Il tempo è fermo: vai a Castel dell'Ovo, scendi dalla Vespa (E) ed entra a piedi";
+    case Phase.WEDDING_TOP:
+      return '';
   }
   if (legendOrder()?.pickedUp && !inStadium(player.x, player.y))
     return "Entra nello Stadio da Piazzale Tecchio: t'aspettano a centrocampo";
@@ -550,7 +559,8 @@ const luciaVespa = { x: 0, y: 0, a: 0, v: 0, color: '#f2f2ea' };
 const pick = (list) => list[Math.floor(Math.random() * list.length)];
 
 /** A scene that holds Gennaro still (on top of the castle) or keeps him close (talking with a VIP). */
-const scene = { top: false, hold: null };
+const scene = { top: false, hold: null, wedding: false };
+const CASTLE_SEA = [174.8, 101.6]; // in tile: il mare accanto a Castel dell'Ovo, dove la Sirena guarda le nozze
 const TOP_H = 2.6; // l'altezza di Castel dell'Ovo
 const topGennaro = { say: '', sayT: 0 };
 const VIP_LEASH = 20 * (TILE / 2.6); // 20 metri
@@ -650,6 +660,8 @@ function luciaSpot() {
     case Phase.CASTLE:
       return [CASTLE.meet[0] + 14, CASTLE.meet[1] - 6];
     case Phase.OWNER:
+    case Phase.RING_OFFER:
+    case Phase.MARRIED:
       return career.ownShop ? [career.ownShop.pos[0] + 24, career.ownShop.pos[1] + 6] : null;
   }
   return null;
@@ -657,6 +669,8 @@ function luciaSpot() {
 
 const luciaVisible = () => ride.active || scene.top || story.phase === Phase.CLIMB || !!luciaSpot();
 const OWNER_LINES = ["Jamme, Gennà, 'e pizze se fanno fredde!", 'Sto ccà, ammore!', 'Chi va cchiù veloce, io o tu?'];
+const WIFE_LINES = ["Jamme, maritu mio, 'e pizze se fanno fredde!", 'Muglierata toja sta ccà!', "Che bell'anello..."];
+const AT_THE_SHOP = [Phase.OWNER, Phase.RING_OFFER, Phase.MARRIED];
 const OWN_SHOP_WISH = [
   'Me voglio mettere in proprio...',
   'Na pizzeria tutta mia: chesto voglio!',
@@ -689,8 +703,9 @@ function updateLucia(dt) {
   if (spot) {
     Object.assign(lucia, { x: spot[0], y: spot[1], h: 0.5, a: Math.atan2(player.y - spot[1], player.x - spot[0]) });
     Object.assign(luciaVespa, { x: spot[0] + 4, y: spot[1] + 20, a: 0, v: 0 });
-    if (story.phase === Phase.OWNER && !isTalking(lucia) && Math.hypot(player.x - lucia.x, player.y - lucia.y) < 200)
-      if (Math.random() < dt * 0.08) say(lucia, pick(OWNER_LINES), 2.6);
+    const near = Math.hypot(player.x - lucia.x, player.y - lucia.y) < 200;
+    if (AT_THE_SHOP.includes(story.phase) && !isTalking(lucia) && !talks.length && near)
+      if (Math.random() < dt * 0.08) say(lucia, pick(career.married ? WIFE_LINES : OWNER_LINES), 2.6);
   }
   // Dal giorno 12 Gennaro ci pensa: vuole mettersi in proprio.
   if (story.canBuyShop && isOnStreet()) {
@@ -720,6 +735,89 @@ function drawCastleTop() {
     const [sx, sy] = project(x, gy, TOP_H);
     drawPerson(sx, sy, who === player ? 0 : Math.PI, who, 0, false);
   }
+  if (!scene.wedding) return;
+  // Le nozze: Virgilio li sposa, la Sirena guarda dal mare.
+  const [vx, vy] = project(virgilio.x, virgilio.y, TOP_H);
+  drawVirgilio(vx, vy, Math.PI / 2);
+  drawMermaid(sirena.x, sirena.y);
+}
+
+// The legendary customers: the Sirena Partenope in the sea, Virgilio with his laurel crown.
+const sirena = { ...MYTHS.sirena.look, x: 0, y: 0, h: 0.2, say: '', sayT: 0, chatting: false, order: null };
+const virgilio = { ...MYTHS.virgilio.look, x: 0, y: 0, h: 0.5, say: '', sayT: 0, chatting: false, order: null };
+const mythFigures = { sirena, virgilio };
+
+function updateMyths(dt) {
+  for (const [id, f] of Object.entries(mythFigures)) {
+    if (f.sayT > 0) f.sayT -= dt;
+    if (scene.wedding) continue;
+    const active = mythOrders().find((m) => m.id === id);
+    f.order = active?.order ?? (f.chatting ? f.order : null);
+    if (!active) continue;
+    const [tx, ty] = MYTHS[id].stand;
+    Object.assign(f, { x: tx * TILE, y: ty * TILE, h: id === 'sirena' ? 0.2 : 0.5 });
+    if (f.sayT <= 0 && Math.hypot(player.x - f.x, player.y - f.y) < 300 && Math.random() < dt * 0.4)
+      say(f, pick(MYTHS[id].calls), 2.6);
+  }
+}
+
+/** The Sirena: long golden hair, a teal tail, ripples around her. */
+function drawMermaid(wx, wy, h = 0) {
+  const [sx, sy] = project(wx, wy, h);
+  const z = camera.zoom;
+  const t = time.t;
+  ctx.strokeStyle = 'rgba(255,255,255,.55)';
+  ctx.lineWidth = 1.2 * z;
+  for (let i = 0; i < 2; i++) {
+    const r = (10 + ((t * 8 + i * 9) % 18)) * z;
+    ctx.globalAlpha = 1 - ((t * 8 + i * 9) % 18) / 18;
+    ctx.beginPath();
+    ctx.ellipse(sx, sy + 2 * z, r, r * 0.55, 0, 0, Math.PI * 2);
+    ctx.stroke();
+  }
+  ctx.globalAlpha = 1;
+  const sway = Math.sin(t * 2.4) * 3 * z;
+  ctx.fillStyle = sirena.trousers; // la coda
+  ctx.beginPath();
+  ctx.ellipse(sx + sway * 0.3, sy + 7 * z, 3.4 * z, 7 * z, 0, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.beginPath();
+  ctx.moveTo(sx + sway, sy + 12 * z);
+  ctx.lineTo(sx + sway - 6 * z, sy + 18 * z);
+  ctx.lineTo(sx + sway + 6 * z, sy + 18 * z);
+  ctx.closePath();
+  ctx.fill();
+  ctx.fillStyle = sirena.skin;
+  ctx.beginPath();
+  ctx.ellipse(sx, sy, 3.6 * z, 4.6 * z, 0, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.fillStyle = sirena.shirt;
+  ctx.fillRect(sx - 3.4 * z, sy - 0.8 * z, 6.8 * z, 2.2 * z);
+  ctx.fillStyle = sirena.hair;
+  ctx.beginPath();
+  ctx.arc(sx, sy - 5 * z, 3.6 * z, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.fillRect(sx - 3.6 * z, sy - 5 * z, 7.2 * z, 7 * z);
+}
+
+/** Virgilio: a white toga and a laurel crown. */
+function drawVirgilio(sx, sy, angle) {
+  drawPerson(sx, sy, angle, virgilio, 0, false);
+  const z = camera.zoom;
+  ctx.strokeStyle = '#7bc36a';
+  ctx.lineWidth = 1.6 * z;
+  ctx.beginPath();
+  ctx.arc(sx, sy, 4.4 * z, 0, Math.PI * 2);
+  ctx.stroke();
+}
+
+const mythVisible = (f) => !!f.order || f.chatting;
+
+function drawMyths() {
+  if (scene.wedding) return;
+  if (mythVisible(sirena) && isVisible(sirena.x, sirena.y)) drawMermaid(sirena.x, sirena.y);
+  if (mythVisible(virgilio) && isVisible(virgilio.x, virgilio.y))
+    drawVirgilio(...toScreen(virgilio.x, virgilio.y), Math.atan2(player.y - virgilio.y, player.x - virgilio.x));
 }
 
 // Hearts for a kiss.
@@ -806,13 +904,52 @@ const STORY_SCENES = {
       ],
       canHear: () => true,
     }),
-  castleTop: ({ done }) => {
-    scene.top = true;
-    scene.hold = { x: player.x, y: player.y };
+  marriageAsk: () =>
+    startTalk({
+      lines: [
+        [lucia, "Gennà... 'a pizzeria va bbuono, 'e clienti so' cuntente, 'e sorde arrivano..."],
+        [player, 'E grazie a te, ca staje sempe ccà fora.'],
+        [lucia, "E allora te faccio na dummanna: ma tu... ce pienze maje 'o matrimonio?"],
+        [player, "'O... 'o matrimonio? Io? Sì! Cioè... ce penzo, ce penzo!"],
+        [lucia, "Pienzece forte, Gennà. Ca io nun aspetto pe' sempe."],
+        [player, "(Ce vo' n'anello... e n'anello bello costa assaje.)"],
+      ],
+      canHear: hearing(lucia),
+      giveUp: () => story.frozen,
+    }),
+  weddingTop: ({ done }) => {
+    goUpTheCastle();
+    scene.wedding = true;
     const [gx, gy] = CASTLE.top;
-    Object.assign(topGennaro, { x: gx - 9, y: gy, say: '', sayT: 0 });
-    Object.assign(lucia, { x: gx + 9, y: gy, h: TOP_H + 0.5, say: '', sayT: 0 });
-    talks.length = 0; // Lucia non deve finire altre frasi a terra
+    Object.assign(virgilio, { x: gx, y: gy - 14, h: TOP_H + 0.5, say: '', sayT: 0, order: null, chatting: false });
+    Object.assign(sirena, { x: CASTLE_SEA[0] * TILE, y: CASTLE_SEA[1] * TILE, h: 0.2, say: '', sayT: 0, order: null });
+    startTalk({
+      lines: [
+        [topGennaro, "Lucia... si' bellissima."],
+        [lucia, "E tu si' venuto. Cu l'anello?"],
+        [topGennaro, "L'anello d'a principessa. Pe' na principessa."],
+        [virgilio, 'Napulitane, napulitane... e sirene. Simmo ccà riunite.'],
+        [sirena, "Ccà stongo! V'o dicevo, Gennà!"],
+        [virgilio, "Gennaro, vuò piglià a Lucia, ca 'e pizze 'e consegna meglio 'e te?"],
+        [topGennaro, 'Sì, lo voglio! (Ma ncopp’ ’e pizze ne parlammo.)'],
+        [virgilio, "Lucia, vuò piglià a Gennaro, 'o meglio vasatore 'e Napule?"],
+        [lucia, 'Sì, lo voglio!'],
+        [virgilio, "Pe' l'autorità d'a Commedia... ca Dante nun m'ha maje pagato... ve dichiaro marito e mugliera!"],
+        ['kiss', 'top'],
+        [sirena, "Evviva 'e spuse!"],
+        [lucia, "Mo' jammo, maritu mio: 'a pizzeria aspetta."],
+      ],
+      canHear: () => true,
+      onEnd: () => {
+        scene.top = false;
+        scene.wedding = false;
+        scene.hold = null;
+        done();
+      },
+    });
+  },
+  castleTop: ({ done }) => {
+    goUpTheCastle();
     startTalk({
       lines: [
         [topGennaro, "Che bella Napule 'a ccà ncoppa..."],
@@ -832,6 +969,16 @@ const STORY_SCENES = {
     });
   },
 };
+
+/** Gennaro and Lucia on top of Castel dell'Ovo, held there until the scene is over. */
+function goUpTheCastle() {
+  scene.top = true;
+  scene.hold = { x: player.x, y: player.y };
+  const [gx, gy] = CASTLE.top;
+  Object.assign(topGennaro, { x: gx - 9, y: gy, say: '', sayT: 0 });
+  Object.assign(lucia, { x: gx + 9, y: gy, h: TOP_H + 0.5, say: '', sayT: 0 });
+  talks.length = 0; // Lucia non deve finire altre frasi a terra
+}
 
 // Conversations in speech bubbles: one line at a time, paused while Gennaro is too far away to hear.
 const talks = [];
@@ -903,6 +1050,17 @@ onTalk((options) => {
       canHear: () => Math.hypot(player.x - pizzaiolo.x, player.y - pizzaiolo.y) < HEAR_RANGE,
       giveUp: () => career.job?.pizzeria !== pizzeria, // licenziato o andato via: niente più lezioni
     });
+  } else if (kind === 'myth') {
+    const f = mythFigures[options.id];
+    f.chatting = true;
+    startTalk({
+      lines: lines.map(([who, text]) => [who === 'g' ? player : f, text]),
+      canHear: () => Math.hypot(player.x - f.x, player.y - f.y) < HEAR_RANGE + 60,
+      onEnd: () => {
+        f.chatting = false;
+        f.order = null;
+      },
+    });
   } else if (kind in STORY_SCENES) {
     STORY_SCENES[kind](options);
   } else if (kind === 'vip') {
@@ -917,6 +1075,7 @@ onTalk((options) => {
       onEnd: () => {
         vip.chatting = false;
         vip.order = null;
+        options.onEnd?.();
       },
     });
   }
@@ -1032,6 +1191,7 @@ function drawWorld() {
   drawMechanics();
   drawPizzaiolo();
   drawLucia();
+  drawMyths();
   drawLegend();
   if (scene.top) {
     // Gennaro è in cima al castello: lo disegniamo lassù, dopo i palazzi.
@@ -1064,6 +1224,8 @@ function drawWorld() {
   if (luciaVisible() && isTalking(lucia)) drawBubble(lucia.x, lucia.y, lucia.say, lucia.h);
   if (isTalking(player)) drawBubble(player.x, player.y, player.say);
   if (scene.top && isTalking(topGennaro)) drawBubble(topGennaro.x, topGennaro.y, topGennaro.say, TOP_H + 0.5);
+  for (const f of [sirena, virgilio])
+    if ((mythVisible(f) || scene.wedding) && isTalking(f)) drawBubble(f.x, f.y, f.say, f.h);
   drawKiss();
   if (game.started && isOnStreet()) drawGuide(player, next);
 }
