@@ -1254,7 +1254,7 @@ function render() {
       },
       prompt: promptText(),
       hint: hintText(),
-      radarBottom: radarRect().y + radarRect().h,
+      radarRect: radarRect(),
     });
   }
   if (streetMap.open) drawStreetMap(player, markers);
@@ -1293,7 +1293,8 @@ addEventListener('pagehide', () => !game.resetting && save());
 // Dents: tell Gennaro every 5% of speed lost.
 onBump((v, before) => {
   if (v !== player.vespa) return;
-  const step = (c) => Math.floor(Math.round(c * 1000) / 50);
+  // 100% → 95% → 90%…: a step is crossed only once the speed has really dropped by 5%.
+  const step = (c) => Math.ceil(Math.round(c * 1000) / 50);
   if (step(v.condition) < step(before))
     toast(`Vespa ammaccata: va al ${conditionPct(v)}%. Si ripara solo a Via Gianturco`, '#ff9f40', 4);
 });

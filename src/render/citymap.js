@@ -388,15 +388,41 @@ function drawStreetNames(X, Y, k) {
   }
 }
 
-function drawDistrictNames(X, Y, k) {
-  ctx.font = pixelFont(clamp(k * 2, 10, 18));
+/** Screen rectangles of the street-map markers and their labels, for laying out the district names. */
+function markerBoxes(markers, X, Y) {
+  ctx.font = `700 11px ${UI_FONT}`;
+  return markers.map((m) => {
+    const x = X(m.x / TILE);
+    const y = Y(m.y / TILE);
+    const r = m.pulse ? 16 : 9; // with the pulsing ring around it
+    const right = m.label ? x + 13 + ctx.measureText(m.label).width + 2 : x + r;
+    return { x0: x - r, y0: y - r, x1: Math.max(right, x + r), y1: y + r };
+  });
+}
+
+const overlaps = (a, b) => a.x0 < b.x1 && b.x0 < a.x1 && a.y0 < b.y1 && b.y0 < a.y1;
+
+function drawDistrictNames(X, Y, k, avoid = []) {
+  const size = clamp(k * 2, 10, 18);
+  ctx.font = pixelFont(size);
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
   ctx.lineWidth = 5;
+  const taken = [...avoid];
   for (const [d, [cx, cy]] of Object.entries(districtCentres)) {
     const x = X(cx);
-    const y = Y(cy);
+    let y = Y(cy);
     if (x < -200 || x > screen.w + 200 || y < -50 || y > screen.h + 50) continue;
+    // Slide the name up or down until it clears the pizzerie, the clients and the other names.
+    const hw = ctx.measureText(d.toUpperCase()).width / 2 + 3;
+    const hh = size / 2 + 3;
+    const box = (yy) => ({ x0: x - hw, y0: yy - hh, x1: x + hw, y1: yy + hh });
+    const step = size + 6;
+    const free = [0, -1, 1, -2, 2, -3, 3]
+      .map((n) => y + n * step)
+      .find((yy) => !taken.some((b) => overlaps(b, box(yy))));
+    if (free !== undefined) y = free;
+    taken.push(box(y));
     ctx.strokeStyle = 'rgba(255,255,255,.9)';
     ctx.strokeText(d.toUpperCase(), x, y);
     ctx.fillStyle = 'rgba(110,55,20,.9)';
@@ -433,7 +459,8 @@ function drawParkingSigns(X, Y, k) {
 
 function drawLegend(entries) {
   const lx = 12;
-  const ly = screen.h - 12 - entries.length * 18;
+  // On phones the bottom corners belong to the touch buttons: the legend goes under the title bar.
+  const ly = screen.small ? HEADER + 3 + 24 : screen.h - 12 - entries.length * 18;
   ctx.fillStyle = 'rgba(255,255,255,.88)';
   ctx.fillRect(lx - 6, ly - 14, screen.small ? 160 : 190, entries.length * 18 + 10);
   entries.forEach(([name, draw], j) => {
@@ -477,7 +504,7 @@ export function drawStreetMap(player, markers) {
   drawStreetNames(X, Y, k);
   ctx.restore();
   drawParkingSigns(X, Y, k);
-  drawDistrictNames(X, Y, k);
+  drawDistrictNames(X, Y, k, markerBoxes(markers, X, Y));
 
   for (const m of markers) drawMarker(m, X(m.x / TILE), Y(m.y / TILE), true);
 
@@ -492,7 +519,15 @@ export function drawStreetMap(player, markers) {
   ctx.fillRect(0, 0, screen.w, HEADER);
   ctx.fillStyle = '#ffd23f';
   ctx.fillRect(0, HEADER, screen.w, 3);
-  outlinedText('STRADARIO DI NAPOLI', 64, screen.small ? 24 : 28, screen.small ? 10 : 14, '#ffd23f');
+  // Starts after the audio and pause buttons, which stay on top of the map.
+  const titleX = 112;
+  outlinedText(
+    screen.small ? 'STRADARIO' : 'STRADARIO DI NAPOLI',
+    titleX,
+    screen.small ? 24 : 28,
+    screen.small ? 10 : 14,
+    '#ffd23f',
+  );
   ctx.font = `600 11px ${UI_FONT}`;
   ctx.textAlign = 'left';
   ctx.fillStyle = '#d8cfb8';
@@ -500,7 +535,7 @@ export function drawStreetMap(player, markers) {
     screen.small
       ? 'trascina · pizzica per zoom'
       : 'rotella o +/− per lo zoom · trascina per spostarti · M per chiudere',
-    64,
+    titleX,
     screen.small ? 44 : 46,
   );
   for (const b of streetMapButtons()) {
