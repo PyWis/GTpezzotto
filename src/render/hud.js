@@ -25,22 +25,28 @@ export function tickHud(dt) {
   while (toasts.length && toasts[0].t <= 0) toasts.shift();
 }
 
-function drawBanner(y) {
+// Banner and toasts are centred in a free column (x from `left` to `right`), so
+// they never run over the job panel or the radar.
+function drawBanner(y, left = 0, right = screen.w) {
   if (banner.t <= 0) return;
   const a = clamp(Math.min(1, banner.t * 1.5, (banner.duration - banner.t) * 4), 0, 1);
-  withAlpha(a, () =>
-    outlinedText(banner.text.toUpperCase(), screen.w / 2, y, screen.small ? 15 : 26, '#ffd23f', 'center'),
-  );
+  const text = banner.text.toUpperCase();
+  let size = screen.small ? 15 : 26;
+  ctx.font = pixelFont(size);
+  const room = right - left - 20;
+  const w = ctx.measureText(text).width;
+  if (w > room) size = Math.max(10, Math.floor((size * room) / w));
+  withAlpha(a, () => outlinedText(text, (left + right) / 2, y, size, '#ffd23f', 'center'));
 }
 
-function drawToasts(y) {
+function drawToasts(y, left = 0, right = screen.w) {
   const size = screen.small ? 8 : 11;
   const lh = size + (screen.small ? 8 : 12);
   for (const t of toasts.slice(screen.small ? -2 : 0)) {
-    const lines = wrapText(t.text, screen.w - 40, size);
+    const lines = wrapText(t.text, right - left - 40, size);
     withAlpha(clamp(t.t * 2, 0, 1), () => {
       for (const line of lines) {
-        outlinedText(line, screen.w / 2, y, size, t.color, 'center');
+        outlinedText(line, (left + right) / 2, y, size, t.color, 'center');
         y += lh;
       }
     });
@@ -58,6 +64,7 @@ function drawStatus({ street, landmark, mode, touch }) {
   lines.push(mode);
   const by = screen.h - (touch ? 190 : 18);
   lines.reverse().forEach(([s, c], k) => outlinedText(s, 16, by - k * (fs + 10), fs, c));
+  return by - (lines.length - 1) * (fs + 10) - fs; // top edge
 }
 
 function drawPrompt(text) {
@@ -67,9 +74,17 @@ function drawPrompt(text) {
   );
 }
 
-function drawHint(text, touch) {
+function drawHint(text, touch, statusTop) {
   if (!text) return;
-  outlinedText(text, screen.w / 2, screen.h - (touch ? 200 : 40), screen.small ? 7 : 10, '#ffffff', 'center');
+  if (!screen.small) {
+    outlinedText(text, screen.w / 2, screen.h - (touch ? 200 : 40), 10, '#ffffff', 'center');
+    return;
+  }
+  // Phones: wrapped, just above the street name and the speed.
+  const size = 7;
+  const lines = wrapText(text, screen.w - 32, size);
+  const y = statusTop - 12 - (lines.length - 1) * (size + 8);
+  lines.forEach((line, k) => outlinedText(line, screen.w / 2, y + k * (size + 8), size, '#ffffff', 'center'));
 }
 
 // ---------------------------------------------------------------------------
@@ -151,7 +166,7 @@ function panelLines(career, player) {
 }
 
 /**
- * Draws the job panel at (x, y) and returns its bottom edge. On phones it sits
+ * Draws the job panel at (x, y) and returns its right and bottom edges. On phones it sits
  * under the radar at full width; on desktop it hugs the top-left corner.
  */
 function drawJobPanel(career, player, x, y, maxWidth) {
@@ -168,20 +183,30 @@ function drawJobPanel(career, player, x, y, maxWidth) {
   ctx.fillStyle = '#ffd23f';
   ctx.fillRect(x, y, 3, height);
   lines.forEach((l, k) => outlinedText(l.text, x + 10, y + 2 + (k + 1) * lh, fs + l.size, l.color));
-  return y + height;
+  return { right: x + width, bottom: y + height };
 }
 
-export function drawHud({ career, player, status, prompt, hint, radarBottom }) {
+export function drawHud({ career, player, status, prompt, hint, radarRect }) {
+  const radarBottom = radarRect.y + radarRect.h;
   if (screen.small) {
-    const bottom = drawJobPanel(career, player, 12, radarBottom + 10, screen.w - 24);
+    const { bottom } = drawJobPanel(career, player, 12, radarBottom + 10, screen.w - 24);
     drawBanner(bottom + 34);
     drawToasts(bottom + 60);
   } else {
-    drawJobPanel(career, player, 12, 52, Math.min(560, screen.w - 260));
-    drawBanner(84);
-    drawToasts(124);
+    const panel = drawJobPanel(career, player, 12, 52, Math.min(560, screen.w - 260));
+    // Between the panel and the radar if there is room, otherwise under both.
+    const left = panel.right + 16;
+    const right = radarRect.x - 16;
+    if (right - left >= 380) {
+      drawBanner(84, left, right);
+      drawToasts(124, left, right);
+    } else {
+      const top = Math.max(panel.bottom, radarBottom) + 40;
+      drawBanner(top);
+      drawToasts(top + 40);
+    }
   }
-  drawStatus(status);
+  const statusTop = drawStatus(status);
   if (prompt) drawPrompt(prompt);
-  else drawHint(hint, status.touch);
+  else drawHint(hint, status.touch, statusTop);
 }
