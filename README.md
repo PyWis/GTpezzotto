@@ -125,6 +125,12 @@ La partita si salva da sola ogni 15 secondi, quando si mette in pausa e quando s
 Le pizze si caricano passando davanti alla porta della pizzeria e si consegnano passando piano davanti al portone del
 cliente. La freccia attorno a Gennaro indica l'obiettivo più vicino.
 
+### Luce e grafica
+
+La giornata va dal mattino alla notte: le ombre girano col sole, poi arriva il tramonto e negli ultimi 4-5 minuti è
+buio, con lampioni, fari e finestre accese. È solo grafica: le regole non cambiano. Se il dispositivo non ce la fa, il
+gioco abbassa da solo la risoluzione e toglie le decorazioni più pesanti.
+
 ## La mappa
 
 Napoli da Bagnoli a San Giovanni a Teduccio, con il radar in alto a destra e lo stradario (tasto M). Il **Rettifilo**
@@ -184,7 +190,7 @@ src/
   core/                matematica, colori, formattazione, tempo
   data/                dati puri: geografia di Napoli (city.js), persone, clienti speciali (vip.js), menù e
                        regole delle pizzerie, clienti leggendari (myths.js)
-  world/               costruzione della mappa a tile, collisioni, alberi; roadnet.js: incroci, uscite dalla città e
+  world/               costruzione della mappa a tile, collisioni, alberi, lampioni e strisce pedonali (streetscape.js); roadnet.js: incroci, uscite dalla città e
                        parcheggi per il traffico
   entities/            Gennaro, Vespe, pedoni, traffico, funicolari e metro
   game/
@@ -195,5 +201,9 @@ src/
     save.js            salvataggio nel browser (localStorage)
     job.js             collega la carriera al gioco: pizzerie, notifiche, dialoghi
   render/              disegno su canvas: suolo, palazzi, monumenti, sprite, HUD, mappe
+    daylight.js        la luce della giornata, dall'alba alla notte (logica pura, testata)
+    lighting.js        tramonto e notte: lampioni, fari, finestre accese
+    shadows.js         ombre del sole e lampioni
+    textures.js        texture generate all'avvio (nessuna immagine da scaricare)
   ui/dialog.js         finestre di dialogo in stile pixel
 ```

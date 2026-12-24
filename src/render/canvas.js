@@ -8,13 +8,44 @@ export const screen = {
   w: 0,
   h: 0,
   dpr: 1,
+  lite: false, // slow device: skip the purely decorative layers
   get small() {
     return this.w < 620;
   },
 };
 
+/** From the best looking to the lightest. */
+const QUALITY = [
+  { dpr: 2, lite: false },
+  { dpr: 1.5, lite: false },
+  { dpr: 1, lite: false },
+  { dpr: 1, lite: true },
+];
+const SLOW_FRAME = 1 / 27; // seconds (phones in low-power mode run at a steady 30 fps: that's fine)
+const pace = { time: 0, frames: 0 };
+let quality = 0;
+
+/** Every couple of seconds, if the game can't keep up, gives up some quality. `dt` in seconds. */
+export function adaptQuality(dt) {
+  if (dt > 0.25) return; // the tab was asleep
+  pace.time += dt;
+  pace.frames++;
+  if (pace.time < 2.5) return;
+  const slow = pace.time / pace.frames > SLOW_FRAME;
+  pace.time = pace.frames = 0;
+  if (!slow) return;
+  const before = screen.dpr;
+  // Skip the steps that would change nothing on this display.
+  while (quality < QUALITY.length - 1) {
+    quality++;
+    if (QUALITY[quality].lite || QUALITY[quality].dpr < before) break;
+  }
+  resize();
+}
+
 export function resize() {
-  screen.dpr = Math.min(2, window.devicePixelRatio || 1);
+  screen.dpr = Math.min(QUALITY[quality].dpr, window.devicePixelRatio || 1);
+  screen.lite = QUALITY[quality].lite;
   screen.w = innerWidth;
   screen.h = innerHeight;
   canvas.width = Math.round(screen.w * screen.dpr);
