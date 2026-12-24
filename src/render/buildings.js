@@ -1,14 +1,16 @@
 // Pseudo-3D buildings: every raised tile is extruded toward the screen edge
 // by its height. Tiles are drawn in height order so taller ones overlap.
 
-import { hash } from '../core/math.js';
+import { clamp, hash } from '../core/math.js';
 import { time } from '../core/time.js';
 import { LANDMARKS, TILE, VESUVIUS } from '../data/city.js';
 import { colorAt, grid, groupAt, heightAt, index, inBounds, isRaised, palette } from '../world/map.js';
 import { Style } from '../world/tiles.js';
 import { camera, lift, PERSPECTIVE, project } from './camera.js';
-import { ctx, disc, quad } from './canvas.js';
+import { ctx, disc, quad, screen } from './canvas.js';
+import { daylight } from './daylight.js';
 import { drawLandmark } from './landmarks.js';
+import { fillTextured } from './textures.js';
 
 const LEVELS = 24; // height buckets, in half floors
 const buckets = Array.from({ length: LEVELS }, () => []);
@@ -17,11 +19,16 @@ const WINDOW_SPANS = [
   [0.14, 0.4],
   [0.6, 0.86],
 ];
+const SHUTTERS = ['#3f6a4c', '#6b4a34', '#4d6b80', '#35573f'];
+const LIT = '#ffd48a';
+/** Windows with the light on this frame, for the light map: { pts, x, y, h }. */
+export const litWindows = [];
 const hasWindows = (style) => style === Style.HOUSE || style === Style.MONUMENT || style === Style.TOWER;
 
 export function drawBuildings(view, { playerInTunnel }) {
   const { x0, y0, x1, y1 } = view;
   for (const b of buckets) b.length = 0;
+  litWindows.length = 0;
   for (let y = y0; y <= y1; y++)
     for (let x = x0; x <= x1; x++)
       if (isRaised(x, y)) buckets[Math.min(LEVELS - 1, Math.round(heightAt(x, y) * 2))].push(x, y);
@@ -62,10 +69,20 @@ function tileInfo(x, y) {
   };
 }
 
+function fillQuads(quads, color) {
+  if (!quads.length) return;
+  ctx.fillStyle = color;
+  ctx.beginPath();
+  for (const q of quads) quad(...q);
+  ctx.fill();
+}
+
 function drawWalls(tiles, playerInTunnel) {
   const size = TILE * camera.zoom;
   const { cx, cy } = camera;
-  const windows = [];
+  // Everything on the façades is batched by colour.
+  const batch = { base: [], ledge: [], frame: [], glass: [], tower: [], shine: [], lit: [], balcony: [] };
+  const shutters = SHUTTERS.map(() => []);
   for (let k = 0; k < tiles.length; k += 2) {
     const x = tiles[k];
     const y = tiles[k + 1];
@@ -85,39 +102,73 @@ function drawWalls(tiles, playerInTunnel) {
     if (bx1 < cx) face(x + 1, y, bx1, by0, bx1, by1, true);
 
     for (const f of faces) {
+      const point = (u, h) => lift(f.ax + (f.bx - f.ax) * u, f.ay + (f.by - f.ay) * u, h);
+      const panel = (u0, u1, h0, h1) => [point(u0, h0), point(u1, h0), point(u1, h1), point(u0, h1)];
       ctx.fillStyle = f.side ? palette.wallSide[t.color] : palette.wallSouth[t.color];
       ctx.beginPath();
-      quad(lift(f.ax, f.ay, f.hn), lift(f.bx, f.by, f.hn), lift(f.bx, f.by, t.h), lift(f.ax, f.ay, t.h));
+      quad(...panel(0, 1, f.hn, t.h));
       ctx.fill();
+      if (t.style === Style.GREEN || t.style === Style.VOLCANO) continue;
+      batch.base.push(panel(0, 1, f.hn, f.hn + 0.22), panel(0, 1, f.hn, Math.min(t.h, f.hn + 0.7)));
       if (!hasWindows(t.style)) continue;
+
+      batch.ledge.push(panel(0, 1, t.h - 0.14, t.h));
+      const tower = t.style === Style.TOWER;
+      const shutter = shutters[Math.abs(groupAt(x, y)) % SHUTTERS.length];
+      const side = f.side ? 1 : 0;
       for (let floor = 0; floor < Math.floor(t.h - f.hn); floor++) {
-        const lo = f.hn + floor + 0.28;
-        const hi = f.hn + floor + 0.78;
-        for (const [t0, t1] of WINDOW_SPANS) {
-          const p0 = [f.ax + (f.bx - f.ax) * t0, f.ay + (f.by - f.ay) * t0];
-          const p1 = [f.ax + (f.bx - f.ax) * t1, f.ay + (f.by - f.ay) * t1];
-          windows.push({
-            glass: t.style === Style.TOWER,
-            pts: [lift(...p0, lo), lift(...p1, lo), lift(...p1, hi), lift(...p0, hi)],
-          });
-        }
+        const lo = f.hn + floor + 0.26;
+        const hi = lo + 0.52;
+        if (floor && !tower) batch.ledge.push(panel(0, 1, lo - 0.28, lo - 0.23));
+        WINDOW_SPANS.forEach(([u0, u1], w) => {
+          const r = hash(x * 4 + w * 2 + side, y * 16 + floor, 21);
+          const pts = panel(u0, u1, lo, hi);
+          const lit = r < daylight.lamps * (tower ? 0.3 : 0.45);
+          if (lit) {
+            batch.lit.push(pts);
+            litWindows.push({ pts, h: hi });
+          }
+          if (tower) {
+            if (!lit) batch.tower.push(pts);
+            batch.shine.push(panel(u0, u0 + (u1 - u0) * 0.35, lo, hi));
+            return;
+          }
+          batch.frame.push(panel(u0 - 0.02, u1 + 0.02, lo - 0.05, hi + 0.06));
+          if (r > 0.86 && !lit) return void shutter.push(pts); // closed
+          if (!lit) batch.glass.push(pts);
+          const leaf = (u1 - u0) * 0.3;
+          shutter.push(panel(u0, u0 + leaf, lo, hi), panel(u1 - leaf, u1, lo, hi));
+          if (floor && r > 0.45 && r < 0.62) batch.balcony.push(panel(u0 - 0.05, u1 + 0.05, lo - 0.06, lo + 0.16));
+        });
       }
     }
   }
-  // Green shutters for houses, blue glass for towers.
-  for (const [glass, fill] of [
-    [false, '#3f6a4c'],
-    [true, '#a9d4ec'],
-  ]) {
-    ctx.beginPath();
-    for (const w of windows) if (w.glass === glass) quad(...w.pts);
-    ctx.fillStyle = fill;
-    ctx.fill();
-  }
+  fillQuads(batch.base, 'rgba(20,10,6,.13)');
+  fillQuads(batch.ledge, 'rgba(255,240,214,.3)');
+  fillQuads(batch.frame, 'rgba(240,226,198,.55)');
+  fillQuads(batch.glass, '#2c3a44');
+  fillQuads(batch.tower, '#8fc0dc');
+  fillQuads(batch.lit, LIT);
+  fillQuads(batch.shine, 'rgba(255,255,255,.28)');
+  shutters.forEach((quads, k) => fillQuads(quads, SHUTTERS[k]));
+  fillQuads(batch.balcony, '#2a2622');
+}
+
+/** Rows of terracotta tiles on some houses, terraces on the others. */
+const hasTegole = (x, y) => hash(groupAt(x, y), 0, 31) < 0.34;
+
+/** Lays a texture over some roofs of the same height. */
+function textureRoofs(name, roofs) {
+  if (!roofs.length) return;
+  ctx.beginPath();
+  for (const { rx, ry, rs } of roofs) ctx.rect(rx, ry, rs + 0.7, rs + 0.7);
+  const { x, y, rx, ry, rs } = roofs[0];
+  fillTextured(ctx, name, rx - x * rs, ry - y * rs, rs);
 }
 
 function drawRoofs(tiles, playerInTunnel) {
   const size = TILE * camera.zoom;
+  const roofs = [];
   for (let k = 0; k < tiles.length; k += 2) {
     const x = tiles[k];
     const y = tiles[k + 1];
@@ -126,30 +177,54 @@ function drawRoofs(tiles, playerInTunnel) {
     const [rx, ry] = lift(t.sx, t.sy, t.h);
     const rs = size * s;
     const ghost = t.tunnel && playerInTunnel;
+    const tegole = t.style === Style.HOUSE && hasTegole(x, y);
+    roofs.push({ x, y, t, s, rx, ry, rs, ghost, tegole });
 
     ctx.globalAlpha = ghost ? 0.22 : 1;
     ctx.fillStyle = palette.roof[t.color];
     ctx.fillRect(rx, ry, rs + 0.7, rs + 0.7);
-    ctx.globalAlpha = 1;
-    if (t.style === Style.VOLCANO) continue;
+  }
+  ctx.globalAlpha = 1;
+  if (!screen.lite)
+    textureRoofs(
+      'roof',
+      roofs.filter((r) => !r.ghost),
+    );
+  textureRoofs(
+    'tegole',
+    roofs.filter((r) => r.tegole),
+  );
 
+  for (const { x, y, t, s, rx, ry, rs, ghost, tegole } of roofs) {
+    if (t.style === Style.VOLCANO) continue;
     const u = rs / 32; // roof-local unit
+    if (!ghost) shadeFromNeighbours(x, y, t.h, rx, ry, rs);
     if (t.style === Style.GREEN) {
       if (!ghost) drawGreenery(rx, ry, u, t.noise);
       continue;
     }
 
-    // Parapet along the edge of each building block.
+    // Parapet along the edge of each building block: a pale coping and the shade it casts inside.
     const g = groupAt(x, y);
     const pw = Math.max(1, 2.4 * camera.zoom * s);
+    const edges = [groupAt(x, y - 1) !== g, groupAt(x + 1, y) !== g, groupAt(x, y + 1) !== g, groupAt(x - 1, y) !== g];
+    const border = (from, w) => {
+      if (edges[0]) ctx.fillRect(rx, ry + from, rs, w);
+      if (edges[1]) ctx.fillRect(rx + rs - from - w, ry, w, rs);
+      if (edges[2]) ctx.fillRect(rx, ry + rs - from - w, rs, w);
+      if (edges[3]) ctx.fillRect(rx + from, ry, w, rs);
+    };
+    ctx.fillStyle = 'rgba(30,16,8,.2)';
+    border(pw, pw * 0.8);
     ctx.fillStyle = palette.parapet[t.color];
-    if (groupAt(x, y - 1) !== g) ctx.fillRect(rx, ry, rs, pw);
-    if (groupAt(x, y + 1) !== g) ctx.fillRect(rx, ry + rs - pw, rs, pw);
-    if (groupAt(x - 1, y) !== g) ctx.fillRect(rx, ry, pw, rs);
-    if (groupAt(x + 1, y) !== g) ctx.fillRect(rx + rs - pw, ry, pw, rs);
+    border(0, pw);
+    ctx.fillStyle = 'rgba(255,246,226,.35)';
+    border(0, pw * 0.45);
 
-    if (t.style === Style.HOUSE) drawRooftop(rx, ry, u, t, x, y);
-    else if (t.style === Style.SHED) drawShedRoof(rx, ry, rs, u);
+    if (t.style === Style.HOUSE) {
+      if (!tegole) drawRooftop(rx, ry, u, t, x, y);
+      else if (t.noise < 0.09) drawChimneyPot(rx, ry, u, t);
+    } else if (t.style === Style.SHED) drawShedRoof(rx, ry, rs, u);
     else if (t.style === Style.TOWER) {
       ctx.strokeStyle = 'rgba(255,255,255,.18)';
       ctx.lineWidth = 1;
@@ -161,6 +236,27 @@ function drawRoofs(tiles, playerInTunnel) {
       ctx.stroke();
     }
   }
+}
+
+/** Shade cast on a roof by taller neighbours standing between it and the sun. */
+function shadeFromNeighbours(x, y, h, rx, ry, rs) {
+  const { x: dx, y: dy, alpha } = daylight.shadow;
+  if (alpha <= 0) return;
+  ctx.fillStyle = `rgba(16,12,30,${alpha})`;
+  const reach = (nx, ny, d) => rs * clamp(((heightAt(nx, ny) - h) * Math.abs(d)) / TILE, 0, 1);
+  const w = reach(x - Math.sign(dx), y, dx);
+  if (w > 0) ctx.fillRect(dx > 0 ? rx : rx + rs - w, ry, w, rs);
+  const d = reach(x, y + 1, dy);
+  if (d > 0) ctx.fillRect(dx > 0 ? rx + w : rx, ry + rs - d, rs - w, d);
+}
+
+function drawChimneyPot(rx, ry, u, t) {
+  ctx.fillStyle = 'rgba(30,16,8,.3)';
+  ctx.fillRect(rx + 12 * u, ry + 9 * u, 9 * u, 8 * u);
+  ctx.fillStyle = palette.wallSide[t.color];
+  ctx.fillRect(rx + 10 * u, ry + 10 * u, 8 * u, 8 * u);
+  ctx.fillStyle = '#2b2320';
+  ctx.fillRect(rx + 12 * u, ry + 12 * u, 4 * u, 4 * u);
 }
 
 function drawGreenery(rx, ry, u, r) {

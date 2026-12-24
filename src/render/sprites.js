@@ -1,15 +1,61 @@
-import { TAU } from '../core/math.js';
+import { hash, TAU } from '../core/math.js';
 import { shade } from '../core/color.js';
 import { camera, project, toScreen } from './camera.js';
 import { ctx, disc, ellipse, inFrame, roundRect, screen } from './canvas.js';
+import { daylight } from './daylight.js';
+import { makeCanvas } from './textures.js';
 
 const TROUSERS = '#2b3550';
 
+// ---- pre-rendered sprites --------------------------------------------------
+const DETAIL = 4; // sprite pixels per world pixel
+const sprites = new Map();
+
+/** A sprite painted once, on a w×h (world px) canvas with the origin in the middle. */
+function sprite(key, w, h, paint) {
+  if (!sprites.has(key))
+    sprites.set(key, {
+      w,
+      h,
+      image: makeCanvas(w * DETAIL, h * DETAIL, (g) => {
+        g.scale(DETAIL, DETAIL);
+        g.translate(w / 2, h / 2);
+        paint(g);
+      }),
+    });
+  return sprites.get(key);
+}
+const drawSprite = ({ image, w, h }) => ctx.drawImage(image, -w / 2, -h / 2, w, h);
+
+function box(g, x, y, w, h, r, fill) {
+  g.fillStyle = fill;
+  g.beginPath();
+  if (g.roundRect) g.roundRect(x, y, w, h, r);
+  else g.rect(x, y, w, h);
+  g.fill();
+}
+
+function blend(g, x0, y0, x1, y1, stops) {
+  const grad = g.createLinearGradient(x0, y0, x1, y1);
+  stops.forEach((c, k) => grad.addColorStop(k / (stops.length - 1), c));
+  return grad;
+}
+
+/** The shadow of something on the ground: it falls away from the sun whatever way the thing is facing. */
+function groundShadow(sx, sy, angle, height, draw) {
+  const z = camera.zoom;
+  const { x, y, alpha } = daylight.shadow;
+  const k = alpha > 0 ? height : 0;
+  inFrame(sx + x * k * z, sy + (y * k + (k ? 0 : 1.5)) * z, angle, z, () => {
+    ctx.fillStyle = 'rgba(10,8,20,.32)';
+    draw();
+  });
+}
+
 /** A person seen from above. `phase` animates the stride. */
 export function drawPerson(sx, sy, angle, { shirt, hair, skin, trousers = TROUSERS }, phase = 0, moving = false) {
+  groundShadow(sx, sy, angle, 0.45, () => ellipse(0, 0, 5, 7));
   inFrame(sx, sy, angle, camera.zoom, () => {
-    ctx.fillStyle = 'rgba(0,0,0,.25)';
-    ellipse(1.5, 1.5, 6, 7.5);
     const stride = moving ? Math.sin(phase) * 4 : 0;
     ctx.fillStyle = trousers;
     ctx.fillRect(-2 + stride, -4.6, 5, 3.2);
@@ -17,10 +63,19 @@ export function drawPerson(sx, sy, angle, { shirt, hair, skin, trousers = TROUSE
     ctx.fillStyle = skin;
     disc(-stride * 0.6, -6.6, 1.9);
     disc(stride * 0.6, 6.6, 1.9);
+    ctx.fillStyle = 'rgba(0,0,0,.35)'; // outline
+    ellipse(0, 0, 4.8, 7.2);
     ctx.fillStyle = shirt;
     ellipse(0, 0, 4.2, 6.6);
+    ctx.fillStyle = 'rgba(255,255,255,.18)'; // shoulders
+    ellipse(-0.6, -3.4, 2.2, 2.4);
+    ellipse(-0.6, 3.4, 2.2, 2.4);
+    ctx.fillStyle = skin; // nose and forehead
+    disc(2, 0, 2.9);
     ctx.fillStyle = hair;
-    disc(0.6, 0, 3.7);
+    disc(0.3, 0, 3.6);
+    ctx.fillStyle = 'rgba(255,255,255,.16)';
+    disc(-0.6, -1, 1.5);
   });
 }
 
@@ -42,34 +97,45 @@ export function drawFallenPerson(sx, sy, angle, { shirt, hair, skin }) {
   });
 }
 
+const vespaSprite = (color) =>
+  sprite(`vespa${color}`, 40, 24, (g) => {
+    const metal = (h) => blend(g, 0, -h, 0, h, [shade(color, -0.3), shade(color, 0.3), color, shade(color, -0.35)]);
+    box(g, -16, -1.7, 6, 3.4, 1.2, '#161616'); // tyres
+    box(g, 12, -1.7, 6, 3.4, 1.2, '#161616');
+    box(g, -15.5, -7, 18, 14, 6, shade(color, -0.45)); // outline
+    box(g, -15, -6.5, 17, 13, 5.5, metal(6.5)); // rear body with its two cheeks
+    g.strokeStyle = shade(color, -0.4);
+    g.lineWidth = 0.5;
+    for (const side of [-1, 1]) {
+      g.beginPath();
+      g.moveTo(-13, side * 4.6);
+      g.lineTo(-1, side * 4.6);
+      g.stroke();
+    }
+    box(g, 1, -3.8, 8, 7.6, 1, '#34353a'); // footboard
+    for (const y of [-2, 0, 2]) box(g, 1.8, y - 0.3, 6.4, 0.6, 0.3, '#6b6d73');
+    box(g, 8, -5.4, 6, 10.8, 3, metal(5.4)); // leg shield
+    box(g, 12.6, -2.6, 5.2, 5.2, 2.4, metal(2.6)); // mudguard
+    box(g, -12.8, -3.7, 12, 7.4, 3, '#1c1b1d'); // seat
+    box(g, -11.8, -2.6, 9.6, 2.2, 1.1, 'rgba(255,255,255,.14)');
+    box(g, 9, -8.6, 2.2, 17.2, 1, '#d5d8db'); // handlebar, grips and mirrors
+    box(g, 8.8, -9.8, 2.6, 3.4, 1, '#1b1b1b');
+    box(g, 8.8, 6.4, 2.6, 3.4, 1, '#1b1b1b');
+    box(g, 10.6, -9.4, 2, 2.2, 1, '#aeb9c2');
+    box(g, 10.6, 7.2, 2, 2.2, 1, '#aeb9c2');
+    box(g, 10.6, -2, 3.2, 4, 2, '#fff6c0'); // headlight
+    box(g, -16.6, -1.8, 1.8, 3.6, 0.8, '#e33');
+  });
+
 /** The Vespa; with `rider` it also draws Gennaro (and his pizza box when `cargo`). */
 export function drawVespa(v, rider = null, cargo = 0) {
   const [sx, sy] = toScreen(v.x, v.y);
+  groundShadow(sx, sy, v.a, rider ? 0.6 : 0.4, () => {
+    roundRect(-15, -6, 32, 12, 5);
+    if (rider) ellipse(-5, 0, 5, 7.5);
+  });
   inFrame(sx, sy, v.a, camera.zoom, () => {
-    ctx.fillStyle = 'rgba(0,0,0,.28)';
-    ellipse(2, 2.5, 16, 7);
-    ctx.fillStyle = '#1c1c1c'; // tyres
-    ctx.fillRect(-15, -1.6, 5, 3.2);
-    ctx.fillRect(12, -1.6, 5, 3.2);
-    ctx.fillStyle = v.color;
-    roundRect(-15, -6.5, 17, 13, 5.5);
-    ctx.fillStyle = '#3a3a3a';
-    ctx.fillRect(1, -3.6, 8, 7.2);
-    ctx.fillStyle = v.color;
-    roundRect(8, -5, 6, 10, 3);
-    ctx.fillStyle = shade(v.color, -0.25);
-    roundRect(13, -2.6, 4.5, 5.2, 2);
-    ctx.fillStyle = '#262626'; // seat
-    roundRect(-12.5, -3.6, 11.5, 7.2, 3);
-    ctx.fillStyle = '#c8c8c8'; // handlebar
-    ctx.fillRect(9, -8.5, 2.4, 17);
-    ctx.fillStyle = '#222';
-    ctx.fillRect(9, -9.5, 2.4, 3);
-    ctx.fillRect(9, 6.5, 2.4, 3);
-    ctx.fillStyle = '#fff6c0';
-    disc(12.2, 0, 1.9);
-    ctx.fillStyle = '#e33';
-    ctx.fillRect(-16, -1.5, 1.6, 3);
+    drawSprite(vespaSprite(v.color));
     if (cargo) drawPizzaBox(-21, 0, cargo);
     if (rider) {
       ctx.fillStyle = rider.shirt; // arms
@@ -78,10 +144,17 @@ export function drawVespa(v, rider = null, cargo = 0) {
       ctx.fillStyle = '#e8b994';
       disc(9.6, -5.8, 1.9);
       disc(9.6, 5.8, 1.9);
+      ctx.fillStyle = 'rgba(0,0,0,.35)';
+      ellipse(-5, 0, 5.1, 7.4);
       ctx.fillStyle = rider.shirt;
       ellipse(-5, 0, 4.6, 6.9);
+      ctx.fillStyle = 'rgba(255,255,255,.18)';
+      ellipse(-5.6, -3.4, 2.3, 2.5);
+      ellipse(-5.6, 3.4, 2.3, 2.5);
       ctx.fillStyle = rider.hair;
       disc(-4.3, 0, 3.9);
+      ctx.fillStyle = 'rgba(255,255,255,.16)';
+      disc(-5.2, -1, 1.6);
     }
   });
 }
@@ -99,32 +172,124 @@ function drawPizzaBox(x, y, stack) {
   disc(x, y, 2);
 }
 
-export function drawCar(c) {
-  const [sx, sy] = toScreen(c.x, c.y);
-  inFrame(sx, sy, c.a, camera.zoom, () => {
-    ctx.fillStyle = 'rgba(0,0,0,.3)';
-    roundRect(-17, -7, 38, 18, 5);
-    ctx.fillStyle = c.color;
-    roundRect(-19, -9, 38, 18, 5);
-    ctx.fillStyle = shade(c.color, -0.18);
-    ctx.fillRect(-19, -9.5, 6, 1.5);
-    ctx.fillStyle = '#22303c'; // windscreens
-    roundRect(5.5, -7.5, 5, 15, 2);
-    roundRect(-13, -7, 3.5, 14, 1.5);
-    ctx.fillStyle = shade(c.color, 0.16);
-    roundRect(-9.5, -7, 15, 14, 2.5);
-    ctx.fillStyle = '#fff3c4';
-    ctx.fillRect(17.5, -7.5, 1.8, 3.5);
-    ctx.fillRect(17.5, 4, 1.8, 3.5);
-    ctx.fillStyle = c.v < 15 && c.blocked > 0 ? '#ff3b30' : '#9b1d1d'; // brake lights
-    ctx.fillRect(-19.5, -7.5, 1.6, 3.5);
-    ctx.fillRect(-19.5, 4, 1.6, 3.5);
-    if (c.taxi) {
-      ctx.fillStyle = '#f2d33a';
-      roundRect(-4, -3.5, 6, 7, 1);
+const carSprite = (color, taxi) =>
+  sprite(`car${color}${taxi}`, 46, 26, (g) => {
+    const paintwork = blend(g, 0, -9, 0, 9, [shade(color, -0.32), shade(color, 0.18), color, shade(color, -0.38)]);
+    for (const [x, y] of [
+      [-14, -9.8],
+      [8, -9.8],
+      [-14, 7.6],
+      [8, 7.6],
+    ])
+      box(g, x, y, 6.5, 2.2, 0.8, '#121214'); // wheels
+    box(g, -19.6, -9.6, 39.2, 19.2, 6, shade(color, -0.55)); // outline
+    box(g, -19, -9, 38, 18, 5.5, paintwork);
+    box(g, 3.6, -10.8, 2.4, 2.2, 0.8, shade(color, -0.3)); // mirrors
+    box(g, 3.6, 8.6, 2.4, 2.2, 0.8, shade(color, -0.3));
+    g.strokeStyle = shade(color, -0.35); // bonnet and boot lines
+    g.lineWidth = 0.5;
+    g.beginPath();
+    g.moveTo(11, -6.5);
+    g.quadraticCurveTo(17.4, 0, 11, 6.5);
+    g.moveTo(-14.4, -7);
+    g.lineTo(-14.4, 7);
+    g.stroke();
+    // Glass all around the cabin, then the roof on top.
+    const glass = blend(g, -13, -8, 11, 8, ['#111a22', '#3b5468', '#141e27', '#52708a']);
+    g.fillStyle = glass;
+    g.beginPath();
+    g.moveTo(-13, -5.8);
+    g.quadraticCurveTo(-12, -7.9, -9, -7.9);
+    g.lineTo(5, -7.9);
+    g.quadraticCurveTo(11.4, -5, 11.4, 0);
+    g.quadraticCurveTo(11.4, 5, 5, 7.9);
+    g.lineTo(-9, 7.9);
+    g.quadraticCurveTo(-12, 7.9, -13, 5.8);
+    g.fill();
+    box(g, -9.4, -6.4, 13.4, 12.8, 2.8, paintwork);
+    box(g, -8.2, -5.2, 11, 3.4, 1.6, 'rgba(255,255,255,.2)');
+    box(g, -3.4, -8, 0.9, 16, 0, shade(color, -0.4)); // pillars
+    box(g, -8.6, -5.6, 11.8, 11.2, 2.2, paintwork);
+    box(g, -7.6, -4.8, 9.6, 2.6, 1.3, 'rgba(255,255,255,.22)');
+    box(g, 16.4, -8, 2.6, 4, 1.2, '#fff6cf'); // headlights
+    box(g, 16.4, 4, 2.6, 4, 1.2, '#fff6cf');
+    box(g, 18.2, -2.4, 1, 4.8, 0.4, '#1c1c1e');
+    if (taxi) {
+      box(g, -4.6, -4, 5.2, 8, 1, '#26221a');
+      box(g, -4, -3.4, 4, 6.8, 0.8, '#ffd23f');
     }
   });
+
+export function drawCar(c) {
+  const [sx, sy] = toScreen(c.x, c.y);
+  groundShadow(sx, sy, c.a, 0.6, () => roundRect(-19.5, -9.5, 39, 19, 5));
+  inFrame(sx, sy, c.a, camera.zoom, () => {
+    drawSprite(carSprite(c.color, !!c.taxi));
+    ctx.fillStyle = c.v < 15 && c.blocked > 0 ? '#ff3b30' : '#9b1d1d'; // brake lights
+    ctx.fillRect(-19.4, -7.8, 1.8, 4);
+    ctx.fillRect(-19.4, 3.8, 1.8, 4);
+  });
 }
+
+const TREE_KINDS = 5;
+const GREENS = ['#2f6a2b', '#3c7a30', '#45802f', '#2b6338', '#567f33'];
+
+/** A leafy crown: clumps of foliage, lit from the south-west. */
+const crownSprite = (kind) =>
+  sprite(`crown${kind}`, 30, 30, (g) => {
+    const rnd = (k, seed) => hash(kind * 131 + k, seed, 77);
+    const clumps = (count, spread, size, color, ox, oy) => {
+      g.fillStyle = color;
+      for (let k = 0; k < count; k++) {
+        const an = (k / count) * TAU + rnd(k, 1);
+        const d = spread * Math.sqrt(rnd(k, 2) * 0.7 + 0.3);
+        g.beginPath();
+        g.arc(ox + Math.cos(an) * d, oy + Math.sin(an) * d, size * (0.7 + rnd(k, 3) * 0.6), 0, TAU);
+        g.fill();
+      }
+    };
+    const base = GREENS[kind];
+    clumps(13, 8.6, 4, shade(base, -0.42), 0.6, 0.6);
+    clumps(12, 7.4, 4, shade(base, -0.12), 0, 0);
+    clumps(10, 5, 3.6, base, -0.8, -0.6);
+    clumps(12, 6.4, 1.7, shade(base, 0.16), -1.2, -1.2);
+    clumps(9, 4, 1.3, shade(base, 0.32), -2, -2);
+  });
+
+const palmSprite = (kind) =>
+  sprite(`palm${kind}`, 38, 38, (g) => {
+    const fronds = 11;
+    for (let layer = 0; layer < 2; layer++)
+      for (let k = 0; k < fronds; k++) {
+        const len = (layer ? 11.5 : 15.5) + hash(k, kind, 5 + layer) * 2.5;
+        g.save();
+        g.rotate(((k + layer * 0.5) / fronds) * TAU + kind);
+        g.strokeStyle = layer ? '#4f9d43' : '#2c6e31';
+        g.lineWidth = 1;
+        g.beginPath();
+        for (let d = 2; d < len; d += 1.1) {
+          const w = 3.4 * Math.sin((d / len) * Math.PI * 0.86 + 0.3); // leaflets
+          g.moveTo(d, 0);
+          g.lineTo(d + 1.8, w);
+          g.moveTo(d, 0);
+          g.lineTo(d + 1.8, -w);
+        }
+        g.stroke();
+        g.strokeStyle = layer ? '#8cc763' : '#3f8a3c';
+        g.lineWidth = 0.7;
+        g.beginPath();
+        g.moveTo(0, 0);
+        g.lineTo(len, 0);
+        g.stroke();
+        g.restore();
+      }
+    g.fillStyle = '#7a5630';
+    g.beginPath();
+    g.arc(0, 0, 2.3, 0, TAU);
+    g.fill();
+    g.fillStyle = '#c98a35'; // dates
+    for (let k = 0; k < 5; k++) g.fillRect(Math.cos(k * 1.3) * 2.6 - 0.5, Math.sin(k * 1.3) * 2.6 - 0.5, 1.2, 1.2);
+  });
 
 export function drawTree(t) {
   const [bx, by] = toScreen(t.x, t.y);
@@ -136,30 +301,8 @@ export function drawTree(t) {
   ctx.moveTo(bx, by);
   ctx.lineTo(sx, sy);
   ctx.stroke();
-  inFrame(sx, sy, 0, camera.zoom * s * t.scale, () => {
-    if (t.palm) {
-      ctx.fillStyle = 'rgba(0,0,0,.18)';
-      disc(3, 3, 11);
-      for (let j = 0; j < 8; j++) {
-        ctx.save();
-        ctx.rotate((j * TAU) / 8 + t.x * 0.01);
-        ctx.fillStyle = j % 2 ? '#2f7a34' : '#3c8f3e';
-        ellipse(7, 0, 8, 2.6);
-        ctx.restore();
-      }
-      ctx.fillStyle = '#6b4a2b';
-      disc(0, 0, 2.4);
-    } else {
-      ctx.fillStyle = 'rgba(0,0,0,.2)';
-      disc(3, 3, 11);
-      ctx.fillStyle = '#356d2e';
-      disc(0, 0, 11);
-      ctx.fillStyle = '#478a3a';
-      disc(-2.5, -2.5, 7.5);
-      ctx.fillStyle = '#5aa048';
-      disc(-4, -4, 3.5);
-    }
-  });
+  const kind = Math.floor(hash(t.x, t.y, 8) * TREE_KINDS);
+  inFrame(sx, sy, 0, camera.zoom * s * t.scale, () => drawSprite(t.palm ? palmSprite(kind) : crownSprite(kind)));
 }
 
 /** Comic speech bubble above a world point. */

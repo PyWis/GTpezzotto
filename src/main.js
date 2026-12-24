@@ -70,7 +70,7 @@ import { clearSave, loadGame, readSave, saveGame } from './game/save.js';
 import { MAX_HANDOFF_SPEED, OWN_SHOP_ID } from './game/career.js';
 import { PIZZERIAS, RULES } from './data/pizza.js';
 import { LUCIA_LOOK } from './data/vip.js';
-import { canvas, ctx, resize, screen } from './render/canvas.js';
+import { adaptQuality, canvas, ctx, resize, screen } from './render/canvas.js';
 import {
   addShake,
   baseZoom,
@@ -83,6 +83,9 @@ import {
   visibleTiles,
 } from './render/camera.js';
 import { drawGround } from './render/ground.js';
+import { setDaylight } from './render/daylight.js';
+import { drawLighting, drawVignette } from './render/lighting.js';
+import { drawCastShadows, drawLamps } from './render/shadows.js';
 import { drawBubble, drawCar, drawFallenPerson, drawPerson, drawTree, drawVespa } from './render/sprites.js';
 import { drawEffects } from './render/effects.js';
 import { drawBuildings } from './render/buildings.js';
@@ -1193,17 +1196,28 @@ function drawWorld() {
   drawLucia();
   drawMyths();
   drawLegend();
+  drawCastShadows(view);
   if (scene.top) {
     // Gennaro è in cima al castello: lo disegniamo lassù, dopo i palazzi.
   } else if (player.mode === 'foot')
     drawPerson(...toScreen(player.x, player.y), player.a, player, player.walk, player.moving);
   else if (player.mode === 'vespa') drawVespa(player.vespa, player, pizzasOnBoard());
 
+  drawLamps();
   for (const t of trees) drawTree(t);
   drawEffects();
   drawBuildings(view, { playerInTunnel: isInTunnel(player.x, player.y) });
   drawCastleTop();
   drawFunicolari(player);
+  drawLighting(view, {
+    headlights: [
+      ...traffic.cars.filter((c) => c.park?.phase !== 'wait'),
+      ...(player.mode === 'vespa' ? [player.vespa] : []),
+    ],
+    shops: [...PIZZERIAS, GARAGE, REPAIR_SHOP],
+    player,
+  });
+  if (!screen.lite) drawVignette();
   if (player.mode === 'metro') drawMetroOverlay();
 
   // Shop signs stay readable above the roofs of the vicoli.
@@ -1233,6 +1247,7 @@ function drawWorld() {
 function render() {
   ctx.setTransform(screen.dpr, 0, 0, screen.dpr, 0, 0);
   beginFrame();
+  setDaylight(1 - career.dayTimeLeft / career.rules.dayLength);
   ctx.fillStyle = '#2d2925';
   ctx.fillRect(0, 0, screen.w, screen.h);
   drawWorld();
@@ -1324,6 +1339,7 @@ camera.y = player.y;
 let last = performance.now();
 requestAnimationFrame(function loop(now) {
   const dt = Math.min(0.05, (now - last) / 1000);
+  adaptQuality((now - last) / 1000);
   last = now;
   tick(dt);
   render();
